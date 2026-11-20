@@ -2,7 +2,8 @@
 
 Faculty starter code (PHP + Bootstrap + jQuery) extended with a MySQL/MariaDB database.
 
-- Database: `sql/schema.sql` then `sql/seed.sql`
+- Database: `sql/schema.sql`, then `sql/seed.sql`, then (for development) `sql/test_data.sql`
+- Test accounts (from `test_data.sql`) all use the password `password123`
 
 ## Local setup (each teammate, once)
 
@@ -25,6 +26,7 @@ Faculty starter code (PHP + Bootstrap + jQuery) extended with a MySQL/MariaDB da
    go to the **Import** tab, and import in this order:
    1. `sql/schema.sql`
    2. `sql/seed.sql`
+   3. `sql/test_data.sql`
 
 4. **Create your local config.** Copy `config.example.php` to `config.php` and set your MySQL
    user/password/port (XAMPP: `root` / empty / 3306; MAMP: `root` / `root` / 8889).
