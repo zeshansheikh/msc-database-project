@@ -1,0 +1,13 @@
+# Local database credentials
+config.php
+
+# macOS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Local Python environment (not part of the project)
+.venv/
+
+# Private planning and report drafts (not shared on GitHub)
+docs/
