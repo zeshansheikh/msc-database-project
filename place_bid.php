@@ -62,5 +62,9 @@ else {
         go_back($auction_id, 'danger', 'Your bid must be higher than the current highest bid of £' . number_format($highest, 2) . '.');
     }
 }
-go_back($auction_id, 'success', 'Test: your bid passed all auction checks (not saved yet).');
+$stmt = $pdo->prepare("INSERT INTO Bid (AuctionID, BuyerID, Amount, BidTime) VALUES (?, ?, ?, NOW())");
+$stmt->execute([$auction_id, $user_id, $amount]);
+$pdo->commit();
+
+go_back($auction_id, 'success', 'Your bid of £' . number_format($amount, 2) . ' has been placed.');
 ?>
