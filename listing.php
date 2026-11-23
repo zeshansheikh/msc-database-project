@@ -19,14 +19,18 @@
   // Message from place_bid.php, if any:
   $message = $_SESSION['bid_message'] ?? null;
   unset($_SESSION['bid_message']);
-
+  
+  $pdo->exec("CALL close_due_auctions()");
   $auction_id = (int)($_GET['auction_id'] ?? 0);
 
   $stmt = $pdo->prepare("
-    SELECT a.StartingPrice, a.EndDateTime, i.Title, i.Description, i.SellerID,
-    (a.Status = 'open' AND a.EndDateTime > NOW()) AS IsLive
+    SELECT a.ItemID, a.StartingPrice, a.EndDateTime, i.Title, i.Description, i.SellerID,
+      (a.Status = 'open' AND a.EndDateTime > NOW()) AS IsLive,
+      o.OutcomeStatus, wb.Amount AS WinningAmount, wb.BuyerID AS WinnerID
     FROM Auction a
     JOIN Item i ON a.ItemID = i.ItemID
+    LEFT JOIN Auction_Outcome o ON o.AuctionID = a.AuctionID
+    LEFT JOIN Bid wb ON wb.BidID = o.WinningBidID
     WHERE a.AuctionID = ?
   ");
   $stmt->execute([$auction_id]);
@@ -43,12 +47,8 @@
   $starting_price = $auction['StartingPrice'];
   $end_time = new DateTime($auction['EndDateTime']);
   $is_live = ($auction['IsLive'] == 1);
+  $outcome = $auction['OutcomeStatus'];
 
-  // TODO: Note: Auctions that have ended may pull a different set of data,
-  //       like whether the auction ended in a sale or was cancelled due
-  //       to lack of high-enough bids. Or maybe not.
-  
-  // Calculate time to auction end:
   $now = new DateTime();
   
   if ($is_live) {
@@ -60,7 +60,18 @@
   $role = $_SESSION['role'] ?? null;
   $is_seller = ($user_id == $auction['SellerID']);
   $can_bid = $user_id && ($role == 'buyer' || $role == 'both') && !$is_seller;
-  // Check if user is watching the auction:
+  $is_winner = ($auction['WinnerID'] != null && $user_id == $auction['WinnerID']);
+  $relisted_id = null;
+  if (!$is_live) {
+    $stmt = $pdo->prepare("
+      SELECT AuctionID FROM Auction
+      WHERE ItemID = ? AND AuctionID > ?
+      ORDER BY AuctionID DESC
+      LIMIT 1
+    ");
+    $stmt->execute([$auction['ItemID'], $auction_id]);
+    $relisted_id = $stmt->fetchColumn();
+  }
   $has_session = ($user_id != null);
   $watching = false;
   if ($has_session) {
@@ -107,38 +118,57 @@
 
   </div>
 
-  <div class="col-sm-4"> <!-- Right col with bidding info -->
+   <div class="col-sm-4"> <!-- Right col with bidding info -->
 
-    <p>
-<?php if (!$is_live): ?>
-     This auction ended <?php echo(date_format($end_time, 'j M H:i')) ?>
-     <!-- TODO: Print the result of the auction here? -->
+<?php if ($is_live): ?>
+    <p>Auction ends <?php echo(date_format($end_time, 'j M H:i') . $time_remaining); ?></p>
+    <p>Starting price: £<?php echo(number_format($starting_price, 2)); ?></p>
 <?php else: ?>
-     Auction ends <?php echo(date_format($end_time, 'j M H:i') . $time_remaining) ?></p>  
-    <p>Starting price: £<?php echo(number_format($starting_price, 2)) ?></p>
+    <p>This auction ended <?php echo(date_format($end_time, 'j M H:i')); ?></p>
+
+  <?php if ($outcome == 'sold'): ?>
+    <p class="lead">Sold for £<?php echo(number_format($auction['WinningAmount'], 2)); ?></p>
+    <?php if ($is_winner): ?>
+      <div class="alert alert-success">Congratulations! You won this auction.</div>
+    <?php elseif ($is_seller): ?>
+      <div class="alert alert-success">Your item has been sold.</div>
+    <?php endif ?>
+  <?php elseif ($outcome == 'reserve_not_met'): ?>
+    <p class="lead">Not sold: the reserve price was not met.</p>
+  <?php elseif ($outcome == 'no_bids'): ?>
+    <p class="lead">Not sold: there were no bids.</p>
+  <?php else: ?>
+    <p>The result is being processed. Please refresh in a moment.</p>
+  <?php endif ?>
+<?php endif ?>
+<?php if ($relisted_id): ?>
+  <div class="alert alert-info">
+    This item has been relisted.
+    <a href="listing.php?auction_id=<?php echo($relisted_id); ?>">View the new auction</a>
+  </div>
+<?php endif ?>
     <div id="bid_history">
       <?php include("bid_history.php"); ?>
     </div>
-    <!-- Bidding form -->
-    <?php if ($can_bid): ?>
-        <form method="POST" action="place_bid.php">
-          <input type="hidden" name="auction_id" value="<?php echo($auction_id); ?>">
-          <div class="input-group">
-            <div class="input-group-prepend">
-              <span class="input-group-text">£</span>
-            </div>
-            <input type="number" class="form-control" name="bid_amount" step="0.01" min="0.01" required>
-          </div>
-          <button type="submit" class="btn btn-primary form-control">Place bid</button>
-        </form>
-    <?php elseif ($is_seller): ?>
-        <p class="text-muted">This is your auction, so you cannot bid on it.</p>
-    <?php else: ?>
-        <p class="text-muted">Only buyer accounts can place bids.</p>
-    <?php endif ?>
+<?php if ($is_live): ?>
+  <?php if ($can_bid): ?>
+    <form method="POST" action="place_bid.php">
+      <input type="hidden" name="auction_id" value="<?php echo($auction_id); ?>">
+      <div class="input-group">
+        <div class="input-group-prepend">
+          <span class="input-group-text">£</span>
+        </div>
+        <input type="number" class="form-control" name="bid_amount" step="0.01" min="0.01" required>
+      </div>
+      <button type="submit" class="btn btn-primary form-control">Place bid</button>
+    </form>
+  <?php elseif ($is_seller): ?>
+    <p class="text-muted">This is your auction, so you cannot bid on it.</p>
+  <?php else: ?>
+    <p class="text-muted">Only buyer accounts can place bids.</p>
+  <?php endif ?>
 <?php endif ?>
 
-  
   </div> <!-- End of right col with bidding info -->
 
 </div> <!-- End of row #2 -->
