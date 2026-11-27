@@ -1,148 +1,195 @@
 <?php
-# Load top navbar
 include_once("header.php");
+require_once("database.php");
 ?>
 
 <div class="container my-5">
 <?php
-# TODO 1: Connect to the database ($pdo) using database.php
-require_once("database.php");
 
-# Check who is logged in
-$role = $_SESSION['role'] ?? $_SESSION['account_type'] ?? $_SESSION['RoleName'] ?? null;
-$sellerId = $_SESSION['user_id'] ?? $_SESSION['UserID'] ?? null;
-
-# Temp test fallback: use seller #2 if login isn't set up yet
-if (!$sellerId || !in_array($role, ['seller', 'both'], true)) {
-  $sellerId = 2;
+// 1. Check who is logged in and their role
+$sellerId = 0;
+if (isset($_SESSION['user_id'])) {
+  $sellerId = (int)$_SESSION['user_id'];
+} elseif (isset($_SESSION['UserID'])) {
+  $sellerId = (int)$_SESSION['UserID'];
 }
 
-# Stop if someone opened this page directly instead of submitting the form
+$role = $_SESSION['role'] ?? $_SESSION['account_type'] ?? $_SESSION['RoleName'] ?? '';
+$allowedRoles = ['seller', 'both', 'admin'];
+
+if ($sellerId <= 0 || !in_array($role, $allowedRoles, true)) {
+  echo '<div class="alert alert-warning">Please log in with a seller account before creating or relisting an auction.</div>';
+  include_once("footer.php");
+  exit;
+}
+
+// 2. Stop if the page wasn't opened by submitting the form
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
   echo '<div class="alert alert-warning">Please submit the <a href="create_auction.php">create auction form</a>.</div>';
   include_once("footer.php");
   exit;
 }
 
-# TODO 2: Grab form answers from $_POST and check they are valid
+// 3. Read the form's inputs
+$relistItemId = 0;
+if (isset($_POST['relist_item_id']) && is_numeric($_POST['relist_item_id'])) {
+  $relistItemId = (int)$_POST['relist_item_id'];
+}
+
 $title = trim($_POST['auctionTitle'] ?? '');
 $description = trim($_POST['auctionDetails'] ?? '');
-$categoryId = filter_input(INPUT_POST, 'auctionCategory', FILTER_VALIDATE_INT);
+$categoryId = (int)($_POST['auctionCategory'] ?? 0);
 $condition = trim($_POST['auctionCondition'] ?? '');
 $startPriceRaw = trim($_POST['auctionStartPrice'] ?? '');
 $reservePriceRaw = trim($_POST['auctionReservePrice'] ?? '');
 $endDateRaw = trim($_POST['auctionEndDate'] ?? '');
 
-# List of allowed conditions from the database
 $allowedConditions = ['Unused - New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'For Parts'];
-# Collect any mistakes here
 $errors = [];
 
-# Check title isn't empty or too long
-if ($title === '' || mb_strlen($title) > 150) {
-  $errors[] = "Title is required and must be 150 characters or fewer.";
-}
-# Check description isn't empty
-if ($description === '') {
-  $errors[] = "Details / description is required.";
-}
-# Check category is a real number
-if (!$categoryId || $categoryId < 1) {
-  $errors[] = "Please select a valid category.";
-}
-# Check condition matches one of the allowed choices
-if (!in_array($condition, $allowedConditions, true)) {
-  $errors[] = "Please select a valid item condition.";
-}
-# Check starting price is a number and not below 0
-if ($startPriceRaw === '' || !is_numeric($startPriceRaw) || (float)$startPriceRaw < 0) {
-  $errors[] = "Starting price must be a number of £0.00 or more.";
+// 4. Validation checks
+if ($title === '' || strlen($title) > 150) {
+  $errors[] = "Invalid Title.";
 }
 
-# Turn starting price into a clean 2-decimal number
+if ($description === '') {
+  $errors[] = "No details were given.";
+}
+
+if ($categoryId <= 0) {
+  $errors[] = "Invalid category.";
+}
+
+if (!in_array($condition, $allowedConditions, true)) {
+  $errors[] = "Invalid condition.";
+}
+
+if ($startPriceRaw === '' || !is_numeric($startPriceRaw) || (float)$startPriceRaw < 0) {
+  $errors[] = "Invalid starting price.";
+}
+
 $startPrice = round((float)$startPriceRaw, 2);
-# Reserve price is optional (null if left blank)
 $reservePrice = null;
+
 if ($reservePriceRaw !== '') {
-  # Reserve price can't be lower than starting price
   if (!is_numeric($reservePriceRaw) || (float)$reservePriceRaw < $startPrice) {
-    $errors[] = "Reserve price must be empty or at least equal to the starting price.";
+    $errors[] = "Invalid Reserve Price (Either no reserve price or it must be greater than or equal to starting price).";
   } else {
     $reservePrice = round((float)$reservePriceRaw, 2);
   }
 }
 
-# Check end date is valid and in the future
-$now = new DateTime();
-$endDt = DateTime::createFromFormat('Y-m-d\TH:i', $endDateRaw) ?: DateTime::createFromFormat('Y-m-d H:i:s', $endDateRaw);
-if (!$endDt || $endDt <= $now) {
-  $errors[] = "End date and time must be in the future.";
+$endTimestamp = strtotime($endDateRaw);
+if ($endDateRaw === '' || $endTimestamp === false || $endTimestamp <= time()) {
+  $errors[] = "Invalid date. Date must be in the future.";
 }
 
-# If there were any mistakes, show them and stop before saving to DB
-if (!empty($errors)) {
-  echo '<div class="alert alert-danger"><h5>Could not create auction:</h5><ul class="mb-0">';
-  foreach ($errors as $err) {
-    echo '<li>' . htmlspecialchars($err) . '</li>';
+// 5. Check item belongs to this seller, and is not currently live, and wasn't sold, before relisting
+if ($relistItemId > 0) {
+  $checkStmt = $pdo->prepare("
+    SELECT i.ItemID
+    FROM Item i
+    WHERE i.ItemID = :item_id
+      AND i.SellerID = :seller_id
+      AND NOT EXISTS (
+        SELECT 1
+        FROM Auction a
+        JOIN Auction_Outcome ao ON a.AuctionID = ao.AuctionID
+        WHERE a.ItemID = i.ItemID AND ao.OutcomeStatus = 'sold'
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM Auction a
+        WHERE a.ItemID = i.ItemID AND a.Status = 'open' AND a.EndDateTime > NOW()
+      )
+    LIMIT 1
+  ");
+  $checkStmt->execute([
+    'item_id' => $relistItemId,
+    'seller_id' => $sellerId
+  ]);
+  if (!$checkStmt->fetch()) {
+    $errors[] = "You can only relist items that were unsold.";
   }
-  echo '</ul></div><a href="create_auction.php" class="btn btn-secondary">Back to form</a>';
+}
+
+// Stop if anything failed validation (errors)
+if (count($errors) > 0) {
+  echo '<div class="alert alert-danger"><h5>Could not save auction:</h5><ul class="mb-0">';
+  foreach ($errors as $error) {
+    echo '<li>' . htmlspecialchars($error) . '</li>';
+  }
+  echo '</ul></div>';
+  echo '<a href="create_auction.php" class="btn btn-secondary">Back to form</a>';
   include_once("footer.php");
   exit;
 }
 
-# TODO 3: Save the new Item and Auction into the database
-try {
-  # Start a transaction so both Item and Auction save together (or neither does)
-  $pdo->beginTransaction();
+// 6. Save item (and update item if relisting) and create the auction
+$startDateTime = date('Y-m-d H:i:s');
+$endDateTime = date('Y-m-d H:i:s', $endTimestamp);
 
-  # Step 1: Insert the item into the Item table
-  $stmtItem = $pdo->prepare("
+if ($relistItemId > 0) {
+  // Updates the existing item
+  $updateStmt = $pdo->prepare("
+    UPDATE Item
+    SET CategoryID = :category_id,
+        Title = :title,
+        Description = :description,
+        ItemCondition = :condition
+    WHERE ItemID = :item_id AND SellerID = :seller_id
+  ");
+  $updateStmt->execute([
+    'category_id' => $categoryId,
+    'title' => $title,
+    'description' => $description,
+    'condition' => $condition,
+    'item_id' => $relistItemId,
+    'seller_id' => $sellerId
+  ]);
+  $itemId = $relistItemId;
+} else {
+  // Insert a new Item row
+  $insertItemStmt = $pdo->prepare("
     INSERT INTO Item (SellerID, CategoryID, Title, Description, ItemCondition)
     VALUES (:seller_id, :category_id, :title, :description, :condition)
   ");
-  $stmtItem->execute([
-    ':seller_id' => (int)$sellerId,
-    ':category_id' => (int)$categoryId,
-    ':title' => $title,
-    ':description' => $description,
-    ':condition' => $condition,
+  $insertItemStmt->execute([
+    'seller_id' => $sellerId,
+    'category_id' => $categoryId,
+    'title' => $title,
+    'description' => $description,
+    'condition' => $condition
   ]);
-  # Get the new ItemID that MySQL just made
   $itemId = (int)$pdo->lastInsertId();
-
-  # Step 2: Insert the auction linked to that new ItemID
-  $stmtAuction = $pdo->prepare("
-    INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, StartDateTime, EndDateTime, Status)
-    VALUES (:item_id, :start_price, :reserve_price, :start_dt, :end_dt, 'open')
-  ");
-  $stmtAuction->execute([
-    ':item_id' => $itemId,
-    ':start_price' => number_format($startPrice, 2, '.', ''),
-    ':reserve_price' => $reservePrice !== null ? number_format($reservePrice, 2, '.', '') : null,
-    ':start_dt' => $now->format('Y-m-d H:i:s'),
-    ':end_dt' => $endDt->format('Y-m-d H:i:s'),
-  ]);
-  # Get the new AuctionID
-  $auctionId = (int)$pdo->lastInsertId();
-
-  # Save both inserts permanently
-  $pdo->commit();
-
-  # Show success message and links
-  echo '<div class="alert alert-success text-center">';
-  echo 'Auction successfully created! <a href="listing.php?auction_id=' . $auctionId . '" class="alert-link">View your new listing</a> or <a href="mylistings.php" class="alert-link">see My Listings</a>.';
-  echo '</div>';
-} catch (Throwable $e) {
-  # Undo changes if MySQL threw an error
-  if ($pdo->inTransaction()) {
-    $pdo->rollBack();
-  }
-  echo '<div class="alert alert-danger">Database error while creating auction: ' . htmlspecialchars($e->getMessage()) . '</div>';
 }
+
+// 7. Insert the new Auction row
+$insertAuctionStmt = $pdo->prepare("
+  INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, StartDateTime, EndDateTime, Status)
+  VALUES (:item_id, :starting_price, :reserve_price, :start_dt, :end_dt, 'open')
+");
+$insertAuctionStmt->execute([
+  'item_id' => $itemId,
+  'starting_price' => $startPrice,
+  'reserve_price' => $reservePrice,
+  'start_dt' => $startDateTime,
+  'end_dt' => $endDateTime
+]);
+$auctionId = (int)$pdo->lastInsertId();
+
+echo '<div class="alert alert-success text-center">';
+if ($relistItemId > 0) {
+  echo 'Auction was relisted ';
+} else {
+  echo 'Created Auction ';
+}
+echo '<a href="listing.php?auction_id=' . $auctionId . '" class="alert-link">View your listing</a> or ';
+echo '<a href="mylistings.php" class="alert-link">see My Listings</a>.';
+echo '</div>';
 ?>
 </div>
 
 <?php
-# Load bottom footer
 include_once("footer.php");
 ?>
