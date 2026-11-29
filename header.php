@@ -1,17 +1,14 @@
 <?php
-  // Start the session, which stores the logged-in user's details between
-  // pages, unless another file has already started it.
-  // Session values are only set in login_result.php and
-  // process_registration.php, after the user's details have been verified.
+  // Only start the session if it hasn't been started already.
   if (session_status() === PHP_SESSION_NONE) {
     session_start();
   }
 
-  // Work out the user's login status and role for the menus below.
+  // Login status and role, used for the nav bar.
   $is_logged_in = isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true;
   $role = $is_logged_in ? $_SESSION['role'] : '';
 
-  // Buyer, "both" and admin accounts can bid; seller, "both" and admin accounts can sell.
+  // 'both' and admin accounts get the buyer and seller menus.
   $can_buy  = in_array($role, ['buyer', 'both', 'admin']);
   $can_sell = in_array($role, ['seller', 'both', 'admin']);
 ?>
@@ -43,10 +40,8 @@
     <li class="nav-item">
     
 <?php
-  // Display either Login or Logout on the right, depending on whether
-  // the user is logged in.
+  // Show Logout if logged in, otherwise the Login button.
   if ($is_logged_in) {
-    // Show the logged-in user's email and role, followed by the Logout link
     echo '<span class="navbar-text mr-3">' . htmlspecialchars($_SESSION['email']) . ' (' . htmlspecialchars($role) . ')</span>';
     echo '<a class="nav-link d-inline" href="logout.php">Logout</a>';
   }

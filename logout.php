@@ -1,6 +1,4 @@
 <?php
-// logout.php
-// Ends the user's session and redirects to the home page.
 
 session_start();
 
@@ -11,7 +9,7 @@ unset($_SESSION['role']);
 setcookie(session_name(), "", time() - 360);
 session_destroy();
 
-// Redirect to the home page
+// Redirect to index.
 header("Location: index.php");
 exit();
 ?>
