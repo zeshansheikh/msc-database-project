@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once("database.php");
+require_once("notify.php");
 
 function go_back($auction_id, $type, $text) {
     global $pdo;
@@ -62,6 +63,19 @@ else {
         go_back($auction_id, 'danger', 'Your bid must be higher than the current highest bid of £' . number_format($highest, 2) . '.');
     }
 }
+
+$previous_leader = null;
+if ($highest != null) {
+    $stmt = $pdo->prepare("
+    SELECT BuyerID FROM Bid
+    WHERE AuctionID = ? AND Amount = ?
+    ORDER BY BidTime ASC
+    LIMIT 1
+    ");
+    $stmt->execute([$auction_id, $highest]);
+    $previous_leader = $stmt->fetchColumn();
+}
+    
 $stmt = $pdo->prepare("INSERT INTO Bid (AuctionID, BuyerID, Amount, BidTime) VALUES (?, ?, ?, NOW())");
 $stmt->execute([$auction_id, $user_id, $amount]);
 $stmt = $pdo->prepare(
@@ -73,9 +87,40 @@ $stmt->execute([$auction_id]);
 $extended = ($stmt->rowCount() > 0);
 $pdo->commit();
 
+if ($previous_leader !== null && (int)$previous_leader !== (int)$user_id) {
+  notify_user(
+    $pdo,
+    (int)$previous_leader,
+    $auction_id,
+    'outbid',
+    'You have been outbid. The new highest bid is £' . number_format($amount, 2) . '.'
+  );
+}
+
+$stmt = $pdo->prepare("
+  SELECT UserID FROM Watchlist
+  WHERE AuctionID = ? AND UserID <> ?
+");
+$stmt->execute([$auction_id, $user_id]);
+$watchers = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+foreach ($watchers as $watcher_id) {
+  notify_user(
+    $pdo,
+    (int)$watcher_id,
+    $auction_id,
+    'watch_bid',
+    'New bid of £' . number_format($amount, 2) . ' on an auction you are watching.'
+  );
+}
+
 $text = 'Your bid of £' . number_format($amount, 2) . ' has been placed.';
 if ($extended) {
   $text .= ' The auction was extended by 2 minutes because your bid came near the end.';
 }
+
+ob_start();
+include("send_emails.php");
+ob_end_clean();
 go_back($auction_id, 'success', $text);
 ?>
