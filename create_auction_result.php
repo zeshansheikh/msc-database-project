@@ -193,6 +193,7 @@ $insertAuctionStmt->execute([
   'item_id' => $itemId,
   'starting_price' => $startPrice,
   'reserve_price' => $reservePrice,
+  'buy_now_price' => $buyNowPrice,
   'start_dt' => $startDateTime,
   'end_dt' => $endDateTime
 ]);
