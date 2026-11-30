@@ -77,6 +77,12 @@
       <a class="nav-link btn border-light" href="create_auction.php">+ Create auction</a>
     </li>');
   }
+  if ($role === 'admin') {
+  echo('
+	<li class="nav-item ml-3">
+      <a class="nav-link" href="admin.php">Admin</a>
+    </li>');
+  }
 ?>
   </ul>
 </nav>
