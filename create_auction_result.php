@@ -42,6 +42,7 @@ $categoryId = (int)($_POST['auctionCategory'] ?? 0);
 $condition = trim($_POST['auctionCondition'] ?? '');
 $startPriceRaw = trim($_POST['auctionStartPrice'] ?? '');
 $reservePriceRaw = trim($_POST['auctionReservePrice'] ?? '');
+$buyNowPriceRaw = trim($_POST['auctionBuyNowPrice'] ?? '');
 $endDateRaw = trim($_POST['auctionEndDate'] ?? '');
 
 $allowedConditions = ['Unused - New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'For Parts'];
@@ -72,10 +73,29 @@ $startPrice = round((float)$startPriceRaw, 2);
 $reservePrice = null;
 
 if ($reservePriceRaw !== '') {
-  if (!is_numeric($reservePriceRaw) || (float)$reservePriceRaw < $startPrice) {
+  if (!is_numeric($reservePriceRaw) || (float)$reservePriceRaw < $startPrice) 
+  {
     $errors[] = "Invalid Reserve Price (Either no reserve price or it must be greater than or equal to starting price).";
-  } else {
+  } 
+  else 
+  {
     $reservePrice = round((float)$reservePriceRaw, 2);
+  }
+}
+
+$buyNowPrice = null;
+if ($buyNowPriceRaw !== '') {
+  if (!is_numeric($buyNowPriceRaw) || (float)$buyNowPriceRaw < $startPrice) 
+  {
+    $errors[] = "Buy It Now price must be empty or at least the starting price.";
+  } 
+  elseif ($reservePrice !== null && (float)$buyNowPriceRaw < $reservePrice) 
+  {
+    $errors[] = "Buy It Now price must be at least the reserve price.";
+  } 
+  else 
+  {
+    $buyNowPrice = round((float)$buyNowPriceRaw, 2);
   }
 }
 
@@ -166,8 +186,8 @@ if ($relistItemId > 0) {
 
 // 7. Insert the new Auction row
 $insertAuctionStmt = $pdo->prepare("
-  INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, StartDateTime, EndDateTime, Status)
-  VALUES (:item_id, :starting_price, :reserve_price, :start_dt, :end_dt, 'open')
+  INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, BuyNowPrice, StartDateTime, EndDateTime, Status)
+  VALUES (:item_id, :starting_price, :reserve_price, :buy_now_price, :start_dt, :end_dt, 'open')
 ");
 $insertAuctionStmt->execute([
   'item_id' => $itemId,

@@ -165,6 +165,22 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
           </div>
 
           <div class="form-group row">
+            <label for="auctionBuyNowPrice" class="col-sm-2 col-form-label text-right">Buy It Now price</label>
+            <div class="col-sm-10">
+              <div class="input-group">
+                <div class="input-group-prepend">
+                  <span class="input-group-text">&pound;</span>
+                </div>
+                <input type="number" step="0.01" min="0" class="form-control" id="auctionBuyNowPrice" name="auctionBuyNowPrice">
+              </div>
+              <small class="form-text text-muted">
+                Optional. Leave blank for auction-only. If set, must be at least the starting price
+                (and at least the reserve, if you set one).
+              </small>
+            </div>
+          </div>
+
+          <div class="form-group row">
             <label for="auctionEndDate" class="col-sm-2 col-form-label text-right">End date</label>
             <div class="col-sm-10">
               <input type="datetime-local" class="form-control" id="auctionEndDate" name="auctionEndDate" required>
