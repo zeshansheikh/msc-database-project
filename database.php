@@ -4,6 +4,9 @@
 
 require_once(__DIR__ . "/config.php");
 
+// To make sure PHP and MySQL agree on timezone.
+date_default_timezone_set('Europe/London');
+
 try {
   $pdo = new PDO(
     "mysql:host=$db_host;port=$db_port;dbname=$db_name;charset=utf8mb4",
@@ -15,6 +18,7 @@ try {
       PDO::ATTR_EMULATE_PREPARES => false,
     ]
   );
+  $pdo->exec("SET time_zone = '" . date('P') . "'");
 }
 catch (PDOException $e) {
   die("Database connection failed: " . $e->getMessage());
