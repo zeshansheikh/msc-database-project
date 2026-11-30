@@ -3,7 +3,7 @@
 <div class="container">
 <h2 class="my-3">Register new account</h2>
 
-<!-- Create auction form -->
+<!-- Registration form -->
 <form method="POST" action="process_registration.php">
   <div class="form-group row">
     <label for="accountType" class="col-sm-2 col-form-label text-right">Registering as a:</label>
@@ -16,27 +16,31 @@
         <input class="form-check-input" type="radio" name="accountType" id="accountSeller" value="seller">
         <label class="form-check-label" for="accountSeller">Seller</label>
       </div>
+      <div class="form-check form-check-inline">
+        <input class="form-check-input" type="radio" name="accountType" id="accountBoth" value="both">
+        <label class="form-check-label" for="accountBoth">Buyer and seller</label>
+      </div>
       <small id="accountTypeHelp" class="form-text-inline text-muted"><span class="text-danger">* Required.</span></small>
 	</div>
   </div>
   <div class="form-group row">
-    <label for="email" class="col-sm-2 col-form-label text-right">Email</label>
+    <label for="regEmail" class="col-sm-2 col-form-label text-right">Email</label>
 	<div class="col-sm-10">
-      <input type="text" class="form-control" id="email" placeholder="Email">
+      <input type="email" class="form-control" id="regEmail" name="email" placeholder="Email" required>
       <small id="emailHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
 	</div>
   </div>
   <div class="form-group row">
-    <label for="password" class="col-sm-2 col-form-label text-right">Password</label>
+    <label for="regPassword" class="col-sm-2 col-form-label text-right">Password</label>
     <div class="col-sm-10">
-      <input type="password" class="form-control" id="password" placeholder="Password">
-      <small id="passwordHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
+      <input type="password" class="form-control" id="regPassword" name="password" placeholder="Password" minlength="8" required>
+      <small id="passwordHelp" class="form-text text-muted"><span class="text-danger">* Required.</span> At least 8 characters.</small>
     </div>
   </div>
   <div class="form-group row">
     <label for="passwordConfirmation" class="col-sm-2 col-form-label text-right">Repeat password</label>
     <div class="col-sm-10">
-      <input type="password" class="form-control" id="passwordConfirmation" placeholder="Enter password again">
+      <input type="password" class="form-control" id="passwordConfirmation" name="passwordConfirmation" placeholder="Enter password again" required>
       <small id="passwordConfirmationHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
     </div>
   </div>
@@ -45,7 +49,7 @@
   </div>
 </form>
 
-<div class="text-center">Already have an account? <a href="" data-toggle="modal" data-target="#loginModal">Login</a>
+<div class="text-center">Already have an account? <a href="#" data-toggle="modal" data-target="#loginModal">Login</a></div>
 
 </div>
 
