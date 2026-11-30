@@ -24,7 +24,7 @@
   $auction_id = (int)($_GET['auction_id'] ?? 0);
 
   $stmt = $pdo->prepare("
-    SELECT a.ItemID, a.StartingPrice, a.EndDateTime, i.Title, i.Description, i.SellerID,
+    SELECT a.ItemID, a.StartingPrice, a.BuyNowPrice, a.EndDateTime, i.Title, i.Description, i.SellerID,
       (a.Status = 'open' AND a.EndDateTime > NOW()) AS IsLive,
       o.OutcomeStatus, wb.Amount AS WinningAmount, wb.BuyerID AS WinnerID
     FROM Auction a
@@ -60,6 +60,14 @@
   $role = $_SESSION['role'] ?? null;
   $is_seller = ($user_id == $auction['SellerID']);
   $can_bid = $user_id && ($role == 'buyer' || $role == 'both') && !$is_seller;
+  $buy_now_price = $auction['BuyNowPrice'];
+  $can_buy_now = false;
+  if ($is_live && $can_bid && $buy_now_price !== null) {
+    $stmt = $pdo->prepare("SELECT MAX(Amount) FROM Bid WHERE AuctionID = ?");
+    $stmt->execute([$auction_id]);
+    $highest_so_far = $stmt->fetchColumn();
+    $can_buy_now = ($highest_so_far === null || $highest_so_far < $buy_now_price);
+  }
   $is_winner = ($auction['WinnerID'] != null && $user_id == $auction['WinnerID']);
   $relisted_id = null;
   if (!$is_live) {
@@ -162,6 +170,14 @@
       </div>
       <button type="submit" class="btn btn-primary form-control">Place bid</button>
     </form>
+  <?php if ($can_buy_now): ?>
+    <p class="mt-3 mb-1">Buy it now: £<?php echo(number_format($buy_now_price, 2)); ?></p>
+    <form method="POST" action="buy_now.php"
+          onsubmit="return confirm('Buy this item now for £<?php echo(number_format($buy_now_price, 2)); ?>?');">
+      <input type="hidden" name="auction_id" value="<?php echo($auction_id); ?>">
+      <button type="submit" class="btn btn-success form-control">Buy it now</button>
+    </form>
+  <?php endif ?>
   <?php elseif ($is_seller): ?>
     <p class="text-muted">This is your auction, so you cannot bid on it.</p>
   <?php else: ?>
