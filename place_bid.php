@@ -64,7 +64,18 @@ else {
 }
 $stmt = $pdo->prepare("INSERT INTO Bid (AuctionID, BuyerID, Amount, BidTime) VALUES (?, ?, ?, NOW())");
 $stmt->execute([$auction_id, $user_id, $amount]);
+$stmt = $pdo->prepare(
+    "UPDATE Auction
+    SET EndDateTime = NOW() + INTERVAL 2 MINUTE
+    WHERE AuctionId = ? AND EndDateTime < NOW() + INTERVAL 2 MINUTE"
+);
+$stmt->execute([$auction_id]);
+$extended = ($stmt->rowCount() > 0);
 $pdo->commit();
 
-go_back($auction_id, 'success', 'Your bid of £' . number_format($amount, 2) . ' has been placed.');
+$text = 'Your bid of £' . number_format($amount, 2) . ' has been placed.';
+if ($extended) {
+  $text .= ' The auction was extended by 2 minutes because your bid came near the end.';
+}
+go_back($auction_id, 'success', $text);
 ?>

@@ -74,6 +74,7 @@ CREATE TABLE Auction (
   ItemID         INT UNSIGNED   NOT NULL,
   StartingPrice  DECIMAL(10,2)  NOT NULL,
   ReservePrice   DECIMAL(10,2)  NULL,
+  BuyNowPrice    DECIMAL(10,2)  NULL,
   StartDateTime  DATETIME       NOT NULL,
   EndDateTime    DATETIME       NOT NULL,
   Status         VARCHAR(20)    NOT NULL,
@@ -87,6 +88,14 @@ CREATE TABLE Auction (
     CHECK (StartingPrice >= 0),
   CONSTRAINT CHK_Auction_ReservePrice
     CHECK (ReservePrice IS NULL OR ReservePrice >= StartingPrice),
+  CONSTRAINT CHK_Auction_BuyNowPrice
+    CHECK (
+      BuyNowPrice IS NULL
+      OR (
+        BuyNowPrice >= StartingPrice
+        AND (ReservePrice IS NULL OR BuyNowPrice >= ReservePrice)
+      )
+    ),
   CONSTRAINT CHK_Auction_Dates
     CHECK (EndDateTime > StartDateTime),
   CONSTRAINT CHK_Auction_Status
