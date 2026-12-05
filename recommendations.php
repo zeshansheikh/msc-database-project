@@ -17,7 +17,7 @@ if (!$user_id || !in_array($role, ['buyer', 'both', 'admin'])) {
 // Find users who bid on the same auctions as this user, then score each
 // auction they bid on by how many of them bid on it.
 $stmt = $pdo->prepare("
-  SELECT a.AuctionID, i.Title, i.Description, a.EndDateTime, a.StartingPrice,
+  SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice,
     rec.Score, MAX(b.Amount) AS HighestBid, COUNT(b.BidID) AS NumBids
   FROM (
     SELECT other.AuctionID, COUNT(DISTINCT other.BuyerID) AS Score
@@ -33,7 +33,7 @@ $stmt = $pdo->prepare("
   WHERE a.Status = 'open' AND a.EndDateTime > NOW()
     AND i.SellerID <> ?
     AND a.AuctionID NOT IN (SELECT AuctionID FROM Bid WHERE BuyerID = ?)
-  GROUP BY a.AuctionID, i.Title, i.Description, a.EndDateTime, a.StartingPrice, rec.Score
+  GROUP BY a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice, rec.Score
   ORDER BY rec.Score DESC, a.EndDateTime
   LIMIT 10
 ");
@@ -45,7 +45,7 @@ $personalised = count($recommendations) > 0;
 // auctions instead.
 if (!$personalised) {
   $stmt = $pdo->prepare("
-    SELECT a.AuctionID, i.Title, i.Description, a.EndDateTime, a.StartingPrice,
+    SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice,
       MAX(b.Amount) AS HighestBid, COUNT(b.BidID) AS NumBids
     FROM Auction a
     JOIN Item i ON i.ItemID = a.ItemID
@@ -53,7 +53,7 @@ if (!$personalised) {
     WHERE a.Status = 'open' AND a.EndDateTime > NOW()
       AND i.SellerID <> ?
       AND a.AuctionID NOT IN (SELECT AuctionID FROM Bid WHERE BuyerID = ?)
-    GROUP BY a.AuctionID, i.Title, i.Description, a.EndDateTime, a.StartingPrice
+    GROUP BY a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice
     ORDER BY NumBids DESC, a.EndDateTime
     LIMIT 10
   ");
@@ -76,22 +76,22 @@ include_once("header.php");
 <?php if (empty($recommendations)): ?>
   <div class="alert alert-info">There are no recommendations right now. Check back later.</div>
 <?php else: ?>
-  <ul class="list-group">
+  <div class="row">
   <?php
     foreach ($recommendations as $row) {
       // Show the highest bid, or the starting price if there are no bids yet.
       $price = $row['HighestBid'] ?? $row['StartingPrice'];
-      print_listing_li(
+      print_listing_tile(
         $row['AuctionID'],
         htmlspecialchars($row['Title']),
-        htmlspecialchars($row['Description']),
         $price,
         $row['NumBids'],
-        new DateTime($row['EndDateTime'])
+        new DateTime($row['EndDateTime']),
+        $row['ImagePath'] ?? null
       );
     }
   ?>
-  </ul>
+  </div>
 <?php endif ?>
 </div>
 

@@ -104,6 +104,41 @@ if ($endDateRaw === '' || $endTimestamp === false || $endTimestamp <= time()) {
   $errors[] = "Invalid date. Date must be in the future.";
 }
 
+// Optional photo: validate before any database writes.
+$uploadFile = null;
+$uploadExt = null;
+if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE) {
+  if ($_FILES['itemImage']['error'] !== UPLOAD_ERR_OK) {
+    $errors[] = "The photo could not be uploaded. Please try another file.";
+  } else {
+    $tmp = $_FILES['itemImage']['tmp_name'];
+    $size = (int)$_FILES['itemImage']['size'];
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($tmp);
+    $allowed = [
+      'image/jpeg' => 'jpg',
+      'image/png'  => 'png',
+      'image/gif'  => 'gif',
+      'image/webp' => 'webp',
+    ];
+    if ($size <= 0 || $size > 30 * 1024 * 1024 || !isset($allowed[$mime])) {
+      $errors[] = "Photo must be JPEG, PNG, GIF or WebP and at most 30 MB.";
+    } else {
+      $uploadsDir = __DIR__ . '/uploads';
+      if (!is_dir($uploadsDir)) {
+        mkdir($uploadsDir, 0777, true);
+      }
+      @chmod($uploadsDir, 0777);
+      if (!is_writable($uploadsDir)) {
+        $errors[] = "Photo could not be saved: the uploads folder is not writable (run chmod 777 uploads).";
+      } else {
+        $uploadFile = $tmp;
+        $uploadExt = $allowed[$mime];
+      }
+    }
+  }
+}
+
 // 5. Check item belongs to this seller, and is not currently live, and wasn't sold, before relisting
 if ($relistItemId > 0) {
   $checkStmt = $pdo->prepare("
@@ -184,6 +219,24 @@ if ($relistItemId > 0) {
   $itemId = (int)$pdo->lastInsertId();
 }
 
+// Save a new photo if one was uploaded (relist keeps the old photo when none is chosen).
+$photoWarning = null;
+if ($uploadFile !== null && $uploadExt !== null) {
+  $uploadsDir = __DIR__ . '/uploads';
+  $imagePath = 'uploads/item_' . $itemId . '.' . $uploadExt;
+  // Remove any previous extension for this item id.
+  foreach (glob($uploadsDir . '/item_' . $itemId . '.*') as $oldFile) {
+    @unlink($oldFile);
+  }
+  if (move_uploaded_file($uploadFile, __DIR__ . '/' . $imagePath)) {
+    @chmod(__DIR__ . '/' . $imagePath, 0644);
+    $imgStmt = $pdo->prepare("UPDATE Item SET ImagePath = ? WHERE ItemID = ? AND SellerID = ?");
+    $imgStmt->execute([$imagePath, $itemId, $sellerId]);
+  } else {
+    $photoWarning = 'Auction was created, but the photo could not be saved. Check that the uploads folder is writable.';
+  }
+}
+
 // 7. Insert the new Auction row
 $insertAuctionStmt = $pdo->prepare("
   INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, BuyNowPrice, StartDateTime, EndDateTime, Status)
@@ -199,6 +252,9 @@ $insertAuctionStmt->execute([
 ]);
 $auctionId = (int)$pdo->lastInsertId();
 
+if ($photoWarning !== null) {
+  echo '<div class="alert alert-warning text-center">' . htmlspecialchars($photoWarning) . '</div>';
+}
 echo '<div class="alert alert-success text-center">';
 if ($relistItemId > 0) {
   echo 'Auction was relisted ';

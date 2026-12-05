@@ -46,7 +46,7 @@ $offset = ($page - 1) * $perPage;
 
 // The derived table gives exactly one row per auction and avoids duplicate
 // listings when an auction has several bids.
-$listSql = "SELECT a.AuctionID, i.Title, i.Description,
+$listSql = "SELECT a.AuctionID, i.Title, i.Description, i.ImagePath,
     a.EndDateTime,
     COALESCE(b.HighestBid, a.StartingPrice) AS CurrentPrice,
     COALESCE(b.BidCount, 0) AS BidCount
@@ -114,21 +114,20 @@ include_once __DIR__ . '/header.php';
   <?php if (!$listings): ?>
     <div class="alert alert-info">No active auctions match your search. Try another keyword or category.</div>
   <?php else: ?>
-    <ul class="list-group">
+    <div class="row">
       <?php foreach ($listings as $listing): ?>
         <?php
-          // Escape user-generated strings before passing to the shared rendering helper.
-          print_listing_li(
+          print_listing_tile(
               (int)$listing['AuctionID'],
               browse_escape($listing['Title']),
-              browse_escape($listing['Description']),
               (float)$listing['CurrentPrice'],
               (int)$listing['BidCount'],
-              new DateTime($listing['EndDateTime'])
+              new DateTime($listing['EndDateTime']),
+              $listing['ImagePath'] ?? null
           );
         ?>
       <?php endforeach; ?>
-    </ul>
+    </div>
   <?php endif; ?>
 
   <?php if ($maxPage > 1): ?>

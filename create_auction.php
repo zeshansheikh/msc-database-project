@@ -76,7 +76,7 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
 
     <div class="card">
       <div class="card-body">
-        <form method="post" action="create_auction_result.php">
+        <form method="post" action="create_auction_result.php" enctype="multipart/form-data">
           <?php if ($relistItem): ?>
             <input type="hidden" name="relist_item_id" value="<?= (int)$relistItem['ItemID'] ?>">
           <?php endif; ?>
@@ -103,6 +103,14 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
             <div class="col-sm-10">
               <textarea class="form-control" id="auctionDetails" name="auctionDetails" rows="4" required><?= htmlspecialchars($detailsValue) ?></textarea>
               <small class="form-text text-muted"><span class="text-danger">* Required.</span> Full details of the listing to help bidders decide.</small>
+            </div>
+          </div>
+
+          <div class="form-group row">
+            <label for="itemImage" class="col-sm-2 col-form-label text-right">Photo</label>
+            <div class="col-sm-10">
+              <input type="file" class="form-control-file" id="itemImage" name="itemImage" accept="image/jpeg,image/png,image/gif,image/webp">
+              <small class="form-text text-muted">Optional. JPEG, PNG, GIF or WebP, max 30&nbsp;MB.<?php if ($relistItem): ?> Leave empty to keep the existing photo.<?php endif; ?></small>
             </div>
           </div>
 

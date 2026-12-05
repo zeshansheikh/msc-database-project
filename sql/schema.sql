@@ -50,6 +50,7 @@ CREATE TABLE Item (
   Title          VARCHAR(150) NOT NULL,
   Description    TEXT         NOT NULL,
   ItemCondition  VARCHAR(30)  NOT NULL,
+  ImagePath      VARCHAR(255) NULL,
   PRIMARY KEY (ItemID),
   KEY IX_Item_SellerID (SellerID),
   KEY IX_Item_CategoryID (CategoryID),
