@@ -1,5 +1,38 @@
 /* Any custom CSS you would like to specify for your site can go here. */
 
+/* Search box clear (×) button */
+.search-clear-wrap {
+  position: relative;
+}
+
+.search-clear-wrap .form-control {
+  padding-right: 2rem;
+}
+
+/* Hide the browser's built-in clear icon so we only show ours */
+.search-clear-wrap input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.search-clear-btn {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #6c757d;
+  font-size: 1.25rem;
+  line-height: 1;
+  padding: 0.15rem 0.4rem;
+  cursor: pointer;
+}
+
+.search-clear-btn:hover {
+  color: #212529;
+}
+
 /* Browse / recommendations product grid */
 .listing-tile {
   height: 100%;

@@ -88,7 +88,10 @@ include_once __DIR__ . '/header.php';
     <div class="form-row align-items-end">
       <div class="form-group col-md-5">
         <label for="keyword">Search items</label>
-        <input class="form-control" type="search" id="keyword" name="keyword" placeholder="Search title or description" value="<?= browse_escape($keyword) ?>">
+        <div class="search-clear-wrap">
+          <input class="form-control" type="search" id="keyword" name="keyword" placeholder="Search title or description" value="<?= browse_escape($keyword) ?>" autocomplete="off">
+          <button type="button" class="search-clear-btn" id="keywordClear" aria-label="Clear search"<?= $keyword === '' ? ' hidden' : '' ?>>&times;</button>
+        </div>
       </div>
       <div class="form-group col-md-3">
         <label for="cat">Category</label>
@@ -150,3 +153,27 @@ include_once __DIR__ . '/header.php';
   <?php endif; ?>
 </div>
 <?php include_once __DIR__ . '/footer.php'; ?>
+
+<script>
+// Clear button for the search box (works in all browsers).
+(function () {
+  var input = document.getElementById('keyword');
+  var clearBtn = document.getElementById('keywordClear');
+  if (!input || !clearBtn) return;
+
+  function syncClear() {
+    if (input.value.length > 0) {
+      clearBtn.removeAttribute('hidden');
+    } else {
+      clearBtn.setAttribute('hidden', 'hidden');
+    }
+  }
+
+  input.addEventListener('input', syncClear);
+  clearBtn.addEventListener('click', function () {
+    input.value = '';
+    syncClear();
+    input.focus();
+  });
+})();
+</script>
