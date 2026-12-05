@@ -110,7 +110,7 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
             <label for="itemImage" class="col-sm-2 col-form-label text-right">Photo</label>
             <div class="col-sm-10">
               <input type="file" class="form-control-file" id="itemImage" name="itemImage" accept="image/jpeg,image/png,image/gif,image/webp">
-              <small class="form-text text-muted">Optional. JPEG, PNG, GIF or WebP, max 2&nbsp;MB.<?php if ($relistItem): ?> Leave empty to keep the existing photo.<?php endif; ?></small>
+              <small class="form-text text-muted">Optional. JPEG, PNG, GIF or WebP, max 30&nbsp;MB.<?php if ($relistItem): ?> Leave empty to keep the existing photo.<?php endif; ?></small>
             </div>
           </div>
 

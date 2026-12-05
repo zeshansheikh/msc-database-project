@@ -121,8 +121,8 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
       'image/gif'  => 'gif',
       'image/webp' => 'webp',
     ];
-    if ($size <= 0 || $size > 2 * 1024 * 1024 || !isset($allowed[$mime])) {
-      $errors[] = "Photo must be JPEG, PNG, GIF or WebP and at most 2 MB.";
+    if ($size <= 0 || $size > 30 * 1024 * 1024 || !isset($allowed[$mime])) {
+      $errors[] = "Photo must be JPEG, PNG, GIF or WebP and at most 30 MB.";
     } else {
       $uploadFile = $tmp;
       $uploadExt = $allowed[$mime];
