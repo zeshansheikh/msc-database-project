@@ -112,7 +112,9 @@
   <div class="col-sm-8"> <!-- Left col with item info -->
 
     <?php if (!empty($image_path)): ?>
-      <img class="listing-detail-image" src="<?php echo(htmlspecialchars($image_path)); ?>" alt="<?php echo(htmlspecialchars($title)); ?>">
+      <div class="listing-detail-image-wrap">
+        <img class="listing-detail-image" src="<?php echo(htmlspecialchars($image_path)); ?>" alt="<?php echo(htmlspecialchars($title)); ?>">
+      </div>
     <?php endif ?>
 
     <div class="itemDescription">
