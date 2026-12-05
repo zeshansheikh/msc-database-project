@@ -1,6 +1,6 @@
 <?php
 // Admin page (E2): manage categories and view site statistics.
-session_start();
+require_once __DIR__ . '/session_bootstrap.php';
 require_once("database.php");
 
 // Only admin accounts can use this page.

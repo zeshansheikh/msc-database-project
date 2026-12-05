@@ -1,16 +1,12 @@
 <?php
+// Create / relist auction form.
+// Stays on this page if something is wrong (server or browser checks).
+
 include_once("header.php");
 require_once("database.php");
 
-// 1. Check who is logged in and their role
-$userId = 0;
-if (isset($_SESSION['user_id'])) {
-  $userId = (int)$_SESSION['user_id'];
-} elseif (isset($_SESSION['UserID'])) {
-  $userId = (int)$_SESSION['UserID'];
-}
-
-$role = $_SESSION['role'] ?? $_SESSION['account_type'] ?? $_SESSION['RoleName'] ?? '';
+$userId = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+$role = $_SESSION['role'] ?? '';
 $allowedRoles = ['seller', 'both', 'admin'];
 
 if ($userId <= 0 || !in_array($role, $allowedRoles, true)) {
@@ -19,19 +15,23 @@ if ($userId <= 0 || !in_array($role, $allowedRoles, true)) {
   exit;
 }
 
-// 2. The categories for the dropdown
+// Categories for the dropdown
 $catStmt = $pdo->prepare("SELECT CategoryID, Name FROM Category ORDER BY Name ASC");
 $catStmt->execute();
 $categories = $catStmt->fetchAll();
 
-// Item conditions to choose from
 $conditions = ['Unused - New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'For Parts'];
 
-// 3. If relisting an unsold item owned by this user, reload its details
+// Relist: load the existing item if the seller owns it and it was unsold
 $relistItem = null;
+$relistId = 0;
 if (isset($_GET['relist_item_id']) && is_numeric($_GET['relist_item_id'])) {
   $relistId = (int)$_GET['relist_item_id'];
+} elseif (!empty($_SESSION['auction_form']['relist_item_id'])) {
+  $relistId = (int)$_SESSION['auction_form']['relist_item_id'];
+}
 
+if ($relistId > 0) {
   $itemStmt = $pdo->prepare("
     SELECT i.ItemID, i.CategoryID, i.Title, i.Description, i.ItemCondition
     FROM Item i
@@ -57,11 +57,22 @@ if (isset($_GET['relist_item_id']) && is_numeric($_GET['relist_item_id'])) {
   $relistItem = $itemStmt->fetch();
 }
 
-// Preset values for the auction form
-$titleValue = $relistItem ? $relistItem['Title'] : '';
-$detailsValue = $relistItem ? $relistItem['Description'] : '';
-$selectedCategory = $relistItem ? (int)$relistItem['CategoryID'] : 0;
-$selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
+// Errors / old input from a failed create_auction_result.php submit
+$formErrors = $_SESSION['auction_form_errors'] ?? [];
+$formData = $_SESSION['auction_form'] ?? [];
+unset($_SESSION['auction_form_errors'], $_SESSION['auction_form']);
+
+// Prefer posted values, then relist defaults, then empty
+$titleValue = $formData['auctionTitle'] ?? ($relistItem['Title'] ?? '');
+$detailsValue = $formData['auctionDetails'] ?? ($relistItem['Description'] ?? '');
+$selectedCategory = isset($formData['auctionCategory'])
+  ? (int)$formData['auctionCategory']
+  : ($relistItem ? (int)$relistItem['CategoryID'] : 0);
+$selectedCondition = $formData['auctionCondition'] ?? ($relistItem['ItemCondition'] ?? '');
+$startPriceValue = $formData['auctionStartPrice'] ?? '';
+$reservePriceValue = $formData['auctionReservePrice'] ?? '';
+$buyNowPriceValue = $formData['auctionBuyNowPrice'] ?? '';
+$endDateValue = $formData['auctionEndDate'] ?? '';
 ?>
 
 <div class="container">
@@ -74,9 +85,22 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
       </div>
     <?php endif; ?>
 
+    <?php if (count($formErrors) > 0): ?>
+      <div class="alert alert-danger">
+        <strong>Please fix the following:</strong>
+        <ul class="mb-0 mt-2">
+          <?php foreach ($formErrors as $error): ?>
+            <li><?= htmlspecialchars($error) ?></li>
+          <?php endforeach; ?>
+        </ul>
+      </div>
+    <?php endif; ?>
+
+    <div id="clientFormError" class="alert alert-danger d-none" role="alert"></div>
+
     <div class="card">
       <div class="card-body">
-        <form method="post" action="create_auction_result.php" enctype="multipart/form-data">
+        <form method="post" action="create_auction_result.php" enctype="multipart/form-data" id="createAuctionForm" novalidate>
           <?php if ($relistItem): ?>
             <input type="hidden" name="relist_item_id" value="<?= (int)$relistItem['ItemID'] ?>">
           <?php endif; ?>
@@ -153,7 +177,7 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
                 <div class="input-group-prepend">
                   <span class="input-group-text">&pound;</span>
                 </div>
-                <input type="number" step="0.01" min="0" class="form-control" id="auctionStartPrice" name="auctionStartPrice" required>
+                <input type="number" step="0.01" min="0" class="form-control" id="auctionStartPrice" name="auctionStartPrice" value="<?= htmlspecialchars($startPriceValue) ?>" required>
               </div>
               <small class="form-text text-muted"><span class="text-danger">* Required.</span> Initial bid amount.</small>
             </div>
@@ -166,7 +190,7 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
                 <div class="input-group-prepend">
                   <span class="input-group-text">&pound;</span>
                 </div>
-                <input type="number" step="0.01" min="0" class="form-control" id="auctionReservePrice" name="auctionReservePrice">
+                <input type="number" step="0.01" min="0" class="form-control" id="auctionReservePrice" name="auctionReservePrice" value="<?= htmlspecialchars($reservePriceValue) ?>">
               </div>
               <small class="form-text text-muted">Optional. Must be at least the starting price if set.</small>
             </div>
@@ -179,7 +203,7 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
                 <div class="input-group-prepend">
                   <span class="input-group-text">&pound;</span>
                 </div>
-                <input type="number" step="0.01" min="0" class="form-control" id="auctionBuyNowPrice" name="auctionBuyNowPrice">
+                <input type="number" step="0.01" min="0" class="form-control" id="auctionBuyNowPrice" name="auctionBuyNowPrice" value="<?= htmlspecialchars($buyNowPriceValue) ?>">
               </div>
               <small class="form-text text-muted">
                 Optional. Leave blank for auction-only. If set, must be at least the starting price
@@ -191,7 +215,7 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
           <div class="form-group row">
             <label for="auctionEndDate" class="col-sm-2 col-form-label text-right">End date</label>
             <div class="col-sm-10">
-              <input type="datetime-local" class="form-control" id="auctionEndDate" name="auctionEndDate" required>
+              <input type="datetime-local" class="form-control" id="auctionEndDate" name="auctionEndDate" value="<?= htmlspecialchars($endDateValue) ?>" required>
               <small class="form-text text-muted"><span class="text-danger">* Required.</span> Date and time for the auction to end.</small>
             </div>
           </div>
@@ -205,6 +229,96 @@ $selectedCondition = $relistItem ? $relistItem['ItemCondition'] : '';
   </div>
 </div>
 
-<?php
-include_once("footer.php");
-?>
+<?php include_once("footer.php"); ?>
+
+<script>
+// Stop the form submit early if prices/dates look wrong (still checked again on the server).
+(function () {
+  var form = document.getElementById('createAuctionForm');
+  if (!form) return;
+
+  var errorBox = document.getElementById('clientFormError');
+
+  function showError(message) {
+    errorBox.textContent = message;
+    errorBox.classList.remove('d-none');
+    errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function clearError() {
+    errorBox.textContent = '';
+    errorBox.classList.add('d-none');
+  }
+
+  form.addEventListener('submit', function (event) {
+    clearError();
+
+    var title = (document.getElementById('auctionTitle').value || '').trim();
+    var details = (document.getElementById('auctionDetails').value || '').trim();
+    var category = document.getElementById('auctionCategory').value;
+    var condition = document.getElementById('auctionCondition').value;
+    var startRaw = document.getElementById('auctionStartPrice').value;
+    var reserveRaw = document.getElementById('auctionReservePrice').value;
+    var buyNowRaw = document.getElementById('auctionBuyNowPrice').value;
+    var endRaw = document.getElementById('auctionEndDate').value;
+    var photo = document.getElementById('itemImage').files[0];
+
+    if (!title) {
+      event.preventDefault();
+      showError('Please enter a title.');
+      return;
+    }
+    if (!details) {
+      event.preventDefault();
+      showError('Please enter the item details.');
+      return;
+    }
+    if (!category) {
+      event.preventDefault();
+      showError('Please choose a category.');
+      return;
+    }
+    if (!condition) {
+      event.preventDefault();
+      showError('Please choose a condition.');
+      return;
+    }
+    if (startRaw === '' || isNaN(startRaw) || Number(startRaw) < 0) {
+      event.preventDefault();
+      showError('Please enter a valid starting price.');
+      return;
+    }
+
+    var start = Number(startRaw);
+    if (reserveRaw !== '') {
+      if (isNaN(reserveRaw) || Number(reserveRaw) < start) {
+        event.preventDefault();
+        showError('Reserve price must be empty or at least the starting price.');
+        return;
+      }
+    }
+    if (buyNowRaw !== '') {
+      if (isNaN(buyNowRaw) || Number(buyNowRaw) < start) {
+        event.preventDefault();
+        showError('Buy It Now price must be empty or at least the starting price.');
+        return;
+      }
+      if (reserveRaw !== '' && Number(buyNowRaw) < Number(reserveRaw)) {
+        event.preventDefault();
+        showError('Buy It Now price must be at least the reserve price.');
+        return;
+      }
+    }
+    if (!endRaw || isNaN(Date.parse(endRaw)) || Date.parse(endRaw) <= Date.now()) {
+      event.preventDefault();
+      showError('End date must be in the future.');
+      return;
+    }
+    if (photo && photo.size > 30 * 1024 * 1024) {
+      event.preventDefault();
+      showError('Photo must be at most 30 MB.');
+      return;
+    }
+  });
+})();
+</script>

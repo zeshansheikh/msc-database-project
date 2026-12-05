@@ -1,15 +1,25 @@
 <?php
+// Clear the login session and send the user to browse.
 
-session_start();
+require_once __DIR__ . '/session_bootstrap.php';
 
-unset($_SESSION['logged_in']);
-unset($_SESSION['user_id']);
-unset($_SESSION['email']);
-unset($_SESSION['role']);
-setcookie(session_name(), "", time() - 360);
+$_SESSION = [];
+
+// Remove the session cookie from the browser.
+if (ini_get('session.use_cookies')) {
+  $params = session_get_cookie_params();
+  setcookie(
+    session_name(),
+    '',
+    time() - 42000,
+    $params['path'],
+    $params['domain'] ?? '',
+    $params['secure'],
+    $params['httponly']
+  );
+}
+
 session_destroy();
 
-// Redirect to index.
-header("Location: index.php");
+header('Location: browse.php');
 exit();
-?>

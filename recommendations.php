@@ -2,7 +2,7 @@
 // Recommendations (E6): collaborative filtering.
 // Suggests open auctions that other buyers, who bid on the same auctions
 // as this user, are currently bidding on.
-session_start();
+require_once __DIR__ . '/session_bootstrap.php';
 require_once("database.php");
 require_once("utilities.php");
 

@@ -1,36 +1,49 @@
 <?php
-include_once("header.php");
-require_once("database.php");
-?>
+// Saves a new auction (or relist) after the create form is submitted.
+// If something is wrong, send the user back to the form with their answers kept.
 
-<div class="container my-5">
-<?php
+require_once __DIR__ . '/session_bootstrap.php';
+require_once __DIR__ . '/database.php';
 
-// 1. Check who is logged in and their role
-$sellerId = 0;
-if (isset($_SESSION['user_id'])) {
-  $sellerId = (int)$_SESSION['user_id'];
-} elseif (isset($_SESSION['UserID'])) {
-  $sellerId = (int)$_SESSION['UserID'];
+// Helper: go back to the form and keep what they typed.
+function auction_form_redirect($errors, $relistItemId = 0) {
+  $_SESSION['auction_form_errors'] = $errors;
+  $_SESSION['auction_form'] = [
+    'relist_item_id'      => $relistItemId,
+    'auctionTitle'        => trim($_POST['auctionTitle'] ?? ''),
+    'auctionDetails'      => trim($_POST['auctionDetails'] ?? ''),
+    'auctionCategory'     => $_POST['auctionCategory'] ?? '',
+    'auctionCondition'    => $_POST['auctionCondition'] ?? '',
+    'auctionStartPrice'   => trim($_POST['auctionStartPrice'] ?? ''),
+    'auctionReservePrice' => trim($_POST['auctionReservePrice'] ?? ''),
+    'auctionBuyNowPrice'  => trim($_POST['auctionBuyNowPrice'] ?? ''),
+    'auctionEndDate'      => trim($_POST['auctionEndDate'] ?? ''),
+  ];
+
+  $url = 'create_auction.php';
+  if ($relistItemId > 0) {
+    $url .= '?relist_item_id=' . (int)$relistItemId;
+  }
+  header('Location: ' . $url);
+  exit;
 }
 
-$role = $_SESSION['role'] ?? $_SESSION['account_type'] ?? $_SESSION['RoleName'] ?? '';
+$sellerId = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+$role = $_SESSION['role'] ?? '';
 $allowedRoles = ['seller', 'both', 'admin'];
 
 if ($sellerId <= 0 || !in_array($role, $allowedRoles, true)) {
-  echo '<div class="alert alert-warning">Please log in with a seller account before creating or relisting an auction.</div>';
+  include_once("header.php");
+  echo '<div class="container my-5"><div class="alert alert-warning">Please log in with a seller account before creating or relisting an auction.</div></div>';
   include_once("footer.php");
   exit;
 }
 
-// 2. Stop if the page wasn't opened by submitting the form
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-  echo '<div class="alert alert-warning">Please submit the <a href="create_auction.php">create auction form</a>.</div>';
-  include_once("footer.php");
+  header('Location: create_auction.php');
   exit;
 }
 
-// 3. Read the form's inputs
 $relistItemId = 0;
 if (isset($_POST['relist_item_id']) && is_numeric($_POST['relist_item_id'])) {
   $relistItemId = (int)$_POST['relist_item_id'];
@@ -48,68 +61,55 @@ $endDateRaw = trim($_POST['auctionEndDate'] ?? '');
 $allowedConditions = ['Unused - New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'For Parts'];
 $errors = [];
 
-// 4. Validation checks
 if ($title === '' || strlen($title) > 150) {
-  $errors[] = "Invalid Title.";
+  $errors[] = 'Please enter a title (max 150 characters).';
 }
-
 if ($description === '') {
-  $errors[] = "No details were given.";
+  $errors[] = 'Please enter the item details.';
 }
-
 if ($categoryId <= 0) {
-  $errors[] = "Invalid category.";
+  $errors[] = 'Please choose a category.';
 }
-
 if (!in_array($condition, $allowedConditions, true)) {
-  $errors[] = "Invalid condition.";
+  $errors[] = 'Please choose a valid condition.';
 }
-
 if ($startPriceRaw === '' || !is_numeric($startPriceRaw) || (float)$startPriceRaw < 0) {
-  $errors[] = "Invalid starting price.";
+  $errors[] = 'Please enter a valid starting price.';
 }
 
 $startPrice = round((float)$startPriceRaw, 2);
 $reservePrice = null;
 
 if ($reservePriceRaw !== '') {
-  if (!is_numeric($reservePriceRaw) || (float)$reservePriceRaw < $startPrice) 
-  {
-    $errors[] = "Invalid Reserve Price (Either no reserve price or it must be greater than or equal to starting price).";
-  } 
-  else 
-  {
+  if (!is_numeric($reservePriceRaw) || (float)$reservePriceRaw < $startPrice) {
+    $errors[] = 'Reserve price must be empty or at least the starting price.';
+  } else {
     $reservePrice = round((float)$reservePriceRaw, 2);
   }
 }
 
 $buyNowPrice = null;
 if ($buyNowPriceRaw !== '') {
-  if (!is_numeric($buyNowPriceRaw) || (float)$buyNowPriceRaw < $startPrice) 
-  {
-    $errors[] = "Buy It Now price must be empty or at least the starting price.";
-  } 
-  elseif ($reservePrice !== null && (float)$buyNowPriceRaw < $reservePrice) 
-  {
-    $errors[] = "Buy It Now price must be at least the reserve price.";
-  } 
-  else 
-  {
+  if (!is_numeric($buyNowPriceRaw) || (float)$buyNowPriceRaw < $startPrice) {
+    $errors[] = 'Buy It Now price must be empty or at least the starting price.';
+  } elseif ($reservePrice !== null && (float)$buyNowPriceRaw < $reservePrice) {
+    $errors[] = 'Buy It Now price must be at least the reserve price.';
+  } else {
     $buyNowPrice = round((float)$buyNowPriceRaw, 2);
   }
 }
 
 $endTimestamp = strtotime($endDateRaw);
 if ($endDateRaw === '' || $endTimestamp === false || $endTimestamp <= time()) {
-  $errors[] = "Invalid date. Date must be in the future.";
+  $errors[] = 'End date must be in the future.';
 }
 
-// Optional photo: validate before any database writes.
+// Optional photo — check before writing to the database.
 $uploadFile = null;
 $uploadExt = null;
 if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE) {
   if ($_FILES['itemImage']['error'] !== UPLOAD_ERR_OK) {
-    $errors[] = "The photo could not be uploaded. Please try another file.";
+    $errors[] = 'The photo could not be uploaded. Please try another file.';
   } else {
     $tmp = $_FILES['itemImage']['tmp_name'];
     $size = (int)$_FILES['itemImage']['size'];
@@ -122,7 +122,7 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
       'image/webp' => 'webp',
     ];
     if ($size <= 0 || $size > 30 * 1024 * 1024 || !isset($allowed[$mime])) {
-      $errors[] = "Photo must be JPEG, PNG, GIF or WebP and at most 30 MB.";
+      $errors[] = 'Photo must be JPEG, PNG, GIF or WebP and at most 30 MB.';
     } else {
       $uploadsDir = __DIR__ . '/uploads';
       if (!is_dir($uploadsDir)) {
@@ -130,7 +130,7 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
       }
       @chmod($uploadsDir, 0777);
       if (!is_writable($uploadsDir)) {
-        $errors[] = "Photo could not be saved: the uploads folder is not writable (run chmod 777 uploads).";
+        $errors[] = 'Photo could not be saved: the uploads folder is not writable (run chmod 777 uploads).';
       } else {
         $uploadFile = $tmp;
         $uploadExt = $allowed[$mime];
@@ -139,7 +139,7 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
   }
 }
 
-// 5. Check item belongs to this seller, and is not currently live, and wasn't sold, before relisting
+// Relist only if this seller owns an unsold, non-live item.
 if ($relistItemId > 0) {
   $checkStmt = $pdo->prepare("
     SELECT i.ItemID
@@ -164,28 +164,18 @@ if ($relistItemId > 0) {
     'seller_id' => $sellerId
   ]);
   if (!$checkStmt->fetch()) {
-    $errors[] = "You can only relist items that were unsold.";
+    $errors[] = 'You can only relist items that were unsold.';
   }
 }
 
-// Stop if anything failed validation (errors)
 if (count($errors) > 0) {
-  echo '<div class="alert alert-danger"><h5>Could not save auction:</h5><ul class="mb-0">';
-  foreach ($errors as $error) {
-    echo '<li>' . htmlspecialchars($error) . '</li>';
-  }
-  echo '</ul></div>';
-  echo '<a href="create_auction.php" class="btn btn-secondary">Back to form</a>';
-  include_once("footer.php");
-  exit;
+  auction_form_redirect($errors, $relistItemId);
 }
 
-// 6. Save item (and update item if relisting) and create the auction
 $startDateTime = date('Y-m-d H:i:s');
 $endDateTime = date('Y-m-d H:i:s', $endTimestamp);
 
 if ($relistItemId > 0) {
-  // Updates the existing item
   $updateStmt = $pdo->prepare("
     UPDATE Item
     SET CategoryID = :category_id,
@@ -204,7 +194,6 @@ if ($relistItemId > 0) {
   ]);
   $itemId = $relistItemId;
 } else {
-  // Insert a new Item row
   $insertItemStmt = $pdo->prepare("
     INSERT INTO Item (SellerID, CategoryID, Title, Description, ItemCondition)
     VALUES (:seller_id, :category_id, :title, :description, :condition)
@@ -219,12 +208,11 @@ if ($relistItemId > 0) {
   $itemId = (int)$pdo->lastInsertId();
 }
 
-// Save a new photo if one was uploaded (relist keeps the old photo when none is chosen).
+// Save photo if one was chosen (relist keeps the old photo when none is chosen).
 $photoWarning = null;
 if ($uploadFile !== null && $uploadExt !== null) {
   $uploadsDir = __DIR__ . '/uploads';
   $imagePath = 'uploads/item_' . $itemId . '.' . $uploadExt;
-  // Remove any previous extension for this item id.
   foreach (glob($uploadsDir . '/item_' . $itemId . '.*') as $oldFile) {
     @unlink($oldFile);
   }
@@ -237,7 +225,6 @@ if ($uploadFile !== null && $uploadExt !== null) {
   }
 }
 
-// 7. Insert the new Auction row
 $insertAuctionStmt = $pdo->prepare("
   INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, BuyNowPrice, StartDateTime, EndDateTime, Status)
   VALUES (:item_id, :starting_price, :reserve_price, :buy_now_price, :start_dt, :end_dt, 'open')
@@ -252,21 +239,16 @@ $insertAuctionStmt->execute([
 ]);
 $auctionId = (int)$pdo->lastInsertId();
 
-if ($photoWarning !== null) {
-  echo '<div class="alert alert-warning text-center">' . htmlspecialchars($photoWarning) . '</div>';
-}
-echo '<div class="alert alert-success text-center">';
-if ($relistItemId > 0) {
-  echo 'Auction was relisted ';
-} else {
-  echo 'Created Auction ';
-}
-echo '<a href="listing.php?auction_id=' . $auctionId . '" class="alert-link">View your listing</a> or ';
-echo '<a href="mylistings.php" class="alert-link">see My Listings</a>.';
-echo '</div>';
+include_once("header.php");
 ?>
+<div class="container my-5">
+<?php if ($photoWarning !== null): ?>
+  <div class="alert alert-warning text-center"><?= htmlspecialchars($photoWarning) ?></div>
+<?php endif; ?>
+  <div class="alert alert-success text-center">
+    <?= $relistItemId > 0 ? 'Auction was relisted ' : 'Created Auction ' ?>
+    <a href="listing.php?auction_id=<?= $auctionId ?>" class="alert-link">View your listing</a>
+    or <a href="mylistings.php" class="alert-link">see My Listings</a>.
+  </div>
 </div>
-
-<?php
-include_once("footer.php");
-?>
+<?php include_once("footer.php"); ?>

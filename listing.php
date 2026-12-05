@@ -1,22 +1,10 @@
-<?php include_once("header.php")?>
-<?php require("utilities.php")?>
-<?php require_once("database.php")?>
-
 <?php
-  // Only logged-in users can view auctions.
-  if (!isset($_SESSION['user_id'])) {
-    echo '<div class="container my-4">
-            <h4>Please log in to view this auction.</h4>
-            <button class="btn btn-primary" data-toggle="modal" data-target="#loginModal">Log in</button>
-            or <a href="register.php">create an account</a>
-          </div>';
-    include_once("footer.php");
-    exit();
-  }
-?>
+  // Auction detail page — anyone can view; bidding needs a login.
+  include_once("header.php");
+  require("utilities.php");
+  require_once("database.php");
 
-<?php
-  // Message from place_bid.php, if any:
+  // Message from place_bid.php / buy_now.php, if any:
   $message = $_SESSION['bid_message'] ?? null;
   unset($_SESSION['bid_message']);
   
@@ -103,18 +91,19 @@
   </div>
   <div class="col-sm-4 align-self-center"> <!-- Right col -->
 <?php
-  /* The following watchlist functionality uses JavaScript, but could
-     just as easily use PHP as in other places in the code */
-  if ($is_live):
+  // Watchlist buttons only when logged in and the auction is still open.
+  if ($is_live && $has_session):
 ?>
-    <div id="watch_nowatch" <?php if ($has_session && $watching) echo('style="display: none"');?> >
+    <div id="watch_nowatch" <?php if ($watching) echo('style="display: none"');?> >
       <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addToWatchlist()">+ Add to watchlist</button>
     </div>
-    <div id="watch_watching" <?php if (!$has_session || !$watching) echo('style="display: none"');?> >
+    <div id="watch_watching" <?php if (!$watching) echo('style="display: none"');?> >
       <button type="button" class="btn btn-success btn-sm" disabled>Watching</button>
       <button type="button" class="btn btn-danger btn-sm" onclick="removeFromWatchlist()">Remove watch</button>
     </div>
-<?php endif /* Print nothing otherwise */ ?>
+<?php elseif ($is_live && !$has_session): ?>
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="modal" data-target="#loginModal">Log in to watch</button>
+<?php endif; ?>
   </div>
 </div>
 
@@ -185,6 +174,9 @@
   <?php endif ?>
   <?php elseif ($is_seller): ?>
     <p class="text-muted">This is your auction, so you cannot bid on it.</p>
+  <?php elseif (!$has_session): ?>
+    <p class="text-muted mb-2">Log in with a buyer account to place a bid.</p>
+    <button type="button" class="btn btn-primary form-control" data-toggle="modal" data-target="#loginModal">Log in to bid</button>
   <?php else: ?>
     <p class="text-muted">Only buyer accounts can place bids.</p>
   <?php endif ?>

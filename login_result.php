@@ -1,33 +1,38 @@
 <?php
-// Checks the login details from the modal in header.php.
+// Checks email/password from the login popup in header.php.
 
-session_start();
-require_once("database.php");
+require_once __DIR__ . '/session_bootstrap.php';
+require_once __DIR__ . '/database.php';
 
 $email    = trim($_POST['email'] ?? '');
 $password = $_POST['password'] ?? '';
 
-// Get the user with this email.
+// Only allow redirects back to pages inside this site (no external URLs).
+$redirect = trim($_POST['redirect'] ?? 'browse.php');
+$redirect = str_replace(["\r", "\n"], '', $redirect);
+if ($redirect === '' || strpos($redirect, '://') !== false || strpos($redirect, '//') === 0) {
+  $redirect = 'browse.php';
+}
+
+// Look up this email.
 $stmt = $pdo->prepare("SELECT UserID, Email, PasswordHash, RoleName FROM `User` WHERE Email = ?");
 $stmt->execute([$email]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// Same message for both cases, so you can't tell which emails exist.
+// Same message either way, so people cannot guess which emails exist.
 if (!$user || !password_verify($password, $user['PasswordHash'])) {
-  include_once("header.php");
-  echo '<div class="container my-4"><div class="alert alert-danger">Wrong email or password.</div>';
-  echo '<a href="#" data-toggle="modal" data-target="#loginModal">Try again</a></div>';
-  include_once("footer.php");
+  $_SESSION['login_error'] = 'Wrong email or password.';
+  header('Location: ' . $redirect);
   exit();
 }
 
-// Login OK, so save the user's details in the session.
-session_regenerate_id(true);   // Stops session fixation.
+// Login worked — store who they are and give them a fresh session id.
+session_regenerate_id(true);
 $_SESSION['logged_in'] = true;
 $_SESSION['user_id']   = (int)$user['UserID'];
 $_SESSION['email']     = $user['Email'];
 $_SESSION['role']      = $user['RoleName'];
+unset($_SESSION['login_error']);
 
-header("Location: index.php");
+header('Location: ' . $redirect);
 exit();
-?>
