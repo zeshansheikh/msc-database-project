@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once("database.php");
+require_once("notify.php");
 
 function go_back($auction_id, $type, $text) {
   global $pdo;
@@ -62,5 +63,18 @@ $stmt->execute([$auction_id]);
 $pdo->commit();
 
 $pdo->exec("CALL close_due_auctions()");
+
+$stmt = $pdo->prepare("SELECT UserID FROM Watchlist WHERE AuctionID = ? AND UserID <> ?");
+$stmt->execute([$auction_id, $user_id]);
+foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $watcher_id) {
+  notify_user(
+    $pdo,
+    (int)$watcher_id,
+    $auction_id,
+    'watch_sold',
+    'An auction you were watching was bought via Buy It Now for £' . number_format($price, 2) . '.'
+  );
+}
+
 go_back($auction_id, 'success', 'You bought this item for £' . number_format($price, 2) . '.');
 ?>

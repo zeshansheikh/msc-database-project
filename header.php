@@ -55,10 +55,19 @@
 </nav>
 <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
   <ul class="navbar-nav align-middle">
-	<li class="nav-item mx-1">
+		<li class="nav-item mx-1">
       <a class="nav-link" href="browse.php">Browse</a>
     </li>
 <?php
+  if ($is_logged_in) {
+    echo('
+	<li class="nav-item mx-1">
+      <a class="nav-link" href="notifications.php">Notifications</a>
+    </li>
+	<li class="nav-item mx-1">
+      <a class="nav-link" href="mywatchlist.php">Watchlist</a>
+    </li>');
+  }
   if ($can_buy) {
   echo('
 	<li class="nav-item mx-1">
