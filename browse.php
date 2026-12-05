@@ -1,5 +1,8 @@
 <?php
 // R3: live auction search, category filtering, sorting and pagination.
+// Must be logged in to browse.
+require_once __DIR__ . '/session_bootstrap.php';
+require_login('Please log in to browse auctions.');
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/utilities.php';
 

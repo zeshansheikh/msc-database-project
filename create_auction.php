@@ -1,15 +1,19 @@
 <?php
 // Create / relist auction form.
 // Stays on this page if something is wrong (server or browser checks).
+// Login + seller role required.
+
+require_once __DIR__ . '/session_bootstrap.php';
+require_login('Please log in to create an auction.');
 
 include_once("header.php");
 require_once("database.php");
 
-$userId = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+$userId = (int)$_SESSION['user_id'];
 $role = $_SESSION['role'] ?? '';
 $allowedRoles = ['seller', 'both', 'admin'];
 
-if ($userId <= 0 || !in_array($role, $allowedRoles, true)) {
+if (!in_array($role, $allowedRoles, true)) {
   echo '<div class="container my-5"><div class="alert alert-warning">Please log in with a seller account to create or relist an auction.</div></div>';
   include_once("footer.php");
   exit;
@@ -248,6 +252,14 @@ $endDateValue = $formData['auctionEndDate'] ?? '';
   function clearError() {
     errorBox.textContent = '';
     errorBox.classList.add('d-none');
+  }
+
+  // Block past dates in the end-date picker where the browser supports it.
+  var endInput = document.getElementById('auctionEndDate');
+  if (endInput) {
+    var now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    endInput.min = now.toISOString().slice(0, 16);
   }
 
   form.addEventListener('submit', function (event) {

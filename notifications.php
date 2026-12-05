@@ -1,28 +1,29 @@
-<?php include_once("header.php")?>
-<?php require_once("database.php")?>
-
 <?php
-  if (!isset($_SESSION['user_id'])) {
-    echo '<div class="container my-4"><h4>Please log in to see your notifications.</h4></div>';
-    include_once("footer.php");
-    exit();
-  }
-  $pdo->exec("CALL close_due_auctions()");
+// Shows in-site notifications for the logged-in user.
+// Login required.
 
-  $user_id = $_SESSION['user_id'];
+require_once __DIR__ . '/session_bootstrap.php';
+require_login('Please log in to see your notifications.');
 
-    $stmt = $pdo->prepare("
-    SELECT AuctionID, Message, CreatedAt, ReadAt
-    FROM Notification
-    WHERE UserID = ?
-    ORDER BY CreatedAt DESC, NotificationID DESC
-  ");
-  $stmt->execute([$user_id]);
-  $notifications = $stmt->fetchAll();
+include_once("header.php");
+require_once("database.php");
 
-  // Mark them all as read now that the user has seen them.
-  $stmt = $pdo->prepare("UPDATE Notification SET ReadAt = NOW() WHERE UserID = ? AND ReadAt IS NULL");
-  $stmt->execute([$user_id]);
+$pdo->exec("CALL close_due_auctions()");
+
+$user_id = (int)$_SESSION['user_id'];
+
+$stmt = $pdo->prepare("
+  SELECT AuctionID, Message, CreatedAt, ReadAt
+  FROM Notification
+  WHERE UserID = ?
+  ORDER BY CreatedAt DESC, NotificationID DESC
+");
+$stmt->execute([$user_id]);
+$notifications = $stmt->fetchAll();
+
+// Mark them all as read now that the user has seen them.
+$stmt = $pdo->prepare("UPDATE Notification SET ReadAt = NOW() WHERE UserID = ? AND ReadAt IS NULL");
+$stmt->execute([$user_id]);
 ?>
 
 <div class="container">
@@ -49,4 +50,4 @@
 <?php endif ?>
 </div>
 
-<?php include_once("footer.php")?>
+<?php include_once("footer.php"); ?>

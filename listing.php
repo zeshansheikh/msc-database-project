@@ -1,5 +1,8 @@
 <?php
-  // Auction detail page — anyone can view; bidding needs a login.
+  // Auction detail page — login required to view.
+  require_once __DIR__ . '/session_bootstrap.php';
+  require_login('Please log in to view this auction.');
+
   include_once("header.php");
   require("utilities.php");
   require_once("database.php");
@@ -91,8 +94,8 @@
   </div>
   <div class="col-sm-4 align-self-center"> <!-- Right col -->
 <?php
-  // Watchlist buttons only when logged in and the auction is still open.
-  if ($is_live && $has_session):
+  // Watchlist buttons when the auction is still open.
+  if ($is_live):
 ?>
     <div id="watch_nowatch" <?php if ($watching) echo('style="display: none"');?> >
       <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addToWatchlist()">+ Add to watchlist</button>
@@ -101,8 +104,6 @@
       <button type="button" class="btn btn-success btn-sm" disabled>Watching</button>
       <button type="button" class="btn btn-danger btn-sm" onclick="removeFromWatchlist()">Remove watch</button>
     </div>
-<?php elseif ($is_live && !$has_session): ?>
-    <button type="button" class="btn btn-outline-secondary btn-sm" data-toggle="modal" data-target="#loginModal">Log in to watch</button>
 <?php endif; ?>
   </div>
 </div>
@@ -174,9 +175,6 @@
   <?php endif ?>
   <?php elseif ($is_seller): ?>
     <p class="text-muted">This is your auction, so you cannot bid on it.</p>
-  <?php elseif (!$has_session): ?>
-    <p class="text-muted mb-2">Log in with a buyer account to place a bid.</p>
-    <button type="button" class="btn btn-primary form-control" data-toggle="modal" data-target="#loginModal">Log in to bid</button>
   <?php else: ?>
     <p class="text-muted">Only buyer accounts can place bids.</p>
   <?php endif ?>

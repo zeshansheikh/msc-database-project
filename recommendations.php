@@ -3,13 +3,14 @@
 // Suggests open auctions that other buyers, who bid on the same auctions
 // as this user, are currently bidding on.
 require_once __DIR__ . '/session_bootstrap.php';
+require_login('Please log in to see recommendations.');
 require_once("database.php");
 require_once("utilities.php");
 
 // Only accounts that can buy get recommendations.
-$user_id = $_SESSION['user_id'] ?? null;
+$user_id = (int)$_SESSION['user_id'];
 $role = $_SESSION['role'] ?? '';
-if (!$user_id || !in_array($role, ['buyer', 'both', 'admin'])) {
+if (!in_array($role, ['buyer', 'both', 'admin'], true)) {
   header("Location: browse.php");
   exit();
 }

@@ -1,19 +1,17 @@
 <?php
+// Seller's own auctions. Login + seller role required.
+
+require_once __DIR__ . '/session_bootstrap.php';
+require_login('Please log in to see your listings.');
+
 include_once("header.php");
 require_once("database.php");
 
-// 1. Check who is logged in and their role
-$userId = 0;
-if (isset($_SESSION['user_id'])) {
-  $userId = (int)$_SESSION['user_id'];
-} elseif (isset($_SESSION['UserID'])) {
-  $userId = (int)$_SESSION['UserID'];
-}
-
-$role = $_SESSION['role'] ?? $_SESSION['account_type'] ?? $_SESSION['RoleName'] ?? '';
+$userId = (int)$_SESSION['user_id'];
+$role = $_SESSION['role'] ?? '';
 $allowedRoles = ['seller', 'both', 'admin'];
 
-if ($userId <= 0 || !in_array($role, $allowedRoles, true)) {
+if (!in_array($role, $allowedRoles, true)) {
   echo '<div class="container my-5"><div class="alert alert-warning">Please log in with a seller account to view your listings.</div></div>';
   include_once("footer.php");
   exit;

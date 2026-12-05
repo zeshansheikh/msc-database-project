@@ -1,16 +1,20 @@
 <?php
 // Shows the highest bid and recent bids for one auction.
-// Anyone can view amounts; names stay anonymous.
+// Login required (same rule as listing pages).
 
 require_once __DIR__ . '/session_bootstrap.php';
 require_once __DIR__ . '/database.php';
+
+if (!is_logged_in()) {
+  exit();
+}
 
 $auction_id = (int)($_GET['auction_id'] ?? 0);
 if ($auction_id <= 0) {
   exit();
 }
 
-$viewer_id = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+$viewer_id = (int)$_SESSION['user_id'];
 
 $stmt = $pdo->prepare("
     SELECT BuyerID, Amount, BidTime
@@ -43,13 +47,7 @@ $total_bids = $stmt->fetchColumn();
     </tr>
     <?php foreach ($bids as $bid): ?>
       <tr>
-        <td><?php
-          if ($viewer_id > 0 && (int)$bid['BuyerID'] === $viewer_id) {
-            echo 'You';
-          } else {
-            echo 'Another bidder';
-          }
-        ?></td>
+        <td><?php echo((int)$bid['BuyerID'] === $viewer_id ? 'You' : 'Another bidder'); ?></td>
         <td>£<?php echo(number_format($bid['Amount'], 2)); ?></td>
         <td><?php echo(date('j M H:i', strtotime($bid['BidTime']))); ?></td>
       </tr>

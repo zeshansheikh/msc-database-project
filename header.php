@@ -3,7 +3,7 @@
   require_once __DIR__ . '/session_bootstrap.php';
 
   // Used by the nav links below.
-  $is_logged_in = isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true;
+  $is_logged_in = is_logged_in();
   $role = $is_logged_in ? ($_SESSION['role'] ?? '') : '';
 
   // 'both' and admin can use buyer and seller menus.
@@ -130,13 +130,3 @@
     </div>
   </div>
 </div>
-<?php if ($login_error): ?>
-<!-- Open the login popup again after a failed attempt (jQuery loads in footer). -->
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    if (window.jQuery) {
-      jQuery('#loginModal').modal('show');
-    }
-  });
-</script>
-<?php endif; ?>

@@ -28,11 +28,13 @@ function auction_form_redirect($errors, $relistItemId = 0) {
   exit;
 }
 
-$sellerId = isset($_SESSION['user_id']) ? (int)$_SESSION['user_id'] : 0;
+require_login('Please log in before creating or relisting an auction.');
+
+$sellerId = (int)$_SESSION['user_id'];
 $role = $_SESSION['role'] ?? '';
 $allowedRoles = ['seller', 'both', 'admin'];
 
-if ($sellerId <= 0 || !in_array($role, $allowedRoles, true)) {
+if (!in_array($role, $allowedRoles, true)) {
   include_once("header.php");
   echo '<div class="container my-5"><div class="alert alert-warning">Please log in with a seller account before creating or relisting an auction.</div></div>';
   include_once("footer.php");
