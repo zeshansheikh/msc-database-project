@@ -104,6 +104,32 @@ if ($endDateRaw === '' || $endTimestamp === false || $endTimestamp <= time()) {
   $errors[] = "Invalid date. Date must be in the future.";
 }
 
+// Optional photo: validate before any database writes.
+$uploadFile = null;
+$uploadExt = null;
+if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE) {
+  if ($_FILES['itemImage']['error'] !== UPLOAD_ERR_OK) {
+    $errors[] = "The photo could not be uploaded. Please try another file.";
+  } else {
+    $tmp = $_FILES['itemImage']['tmp_name'];
+    $size = (int)$_FILES['itemImage']['size'];
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $finfo->file($tmp);
+    $allowed = [
+      'image/jpeg' => 'jpg',
+      'image/png'  => 'png',
+      'image/gif'  => 'gif',
+      'image/webp' => 'webp',
+    ];
+    if ($size <= 0 || $size > 2 * 1024 * 1024 || !isset($allowed[$mime])) {
+      $errors[] = "Photo must be JPEG, PNG, GIF or WebP and at most 2 MB.";
+    } else {
+      $uploadFile = $tmp;
+      $uploadExt = $allowed[$mime];
+    }
+  }
+}
+
 // 5. Check item belongs to this seller, and is not currently live, and wasn't sold, before relisting
 if ($relistItemId > 0) {
   $checkStmt = $pdo->prepare("
@@ -182,6 +208,23 @@ if ($relistItemId > 0) {
     'condition' => $condition
   ]);
   $itemId = (int)$pdo->lastInsertId();
+}
+
+// Save a new photo if one was uploaded (relist keeps the old photo when none is chosen).
+if ($uploadFile !== null && $uploadExt !== null) {
+  $uploadsDir = __DIR__ . '/uploads';
+  if (!is_dir($uploadsDir)) {
+    mkdir($uploadsDir, 0755, true);
+  }
+  $imagePath = 'uploads/item_' . $itemId . '.' . $uploadExt;
+  // Remove any previous extension for this item id.
+  foreach (glob($uploadsDir . '/item_' . $itemId . '.*') as $oldFile) {
+    @unlink($oldFile);
+  }
+  if (move_uploaded_file($uploadFile, __DIR__ . '/' . $imagePath)) {
+    $imgStmt = $pdo->prepare("UPDATE Item SET ImagePath = ? WHERE ItemID = ? AND SellerID = ?");
+    $imgStmt->execute([$imagePath, $itemId, $sellerId]);
+  }
 }
 
 // 7. Insert the new Auction row

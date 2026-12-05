@@ -24,7 +24,7 @@
   $auction_id = (int)($_GET['auction_id'] ?? 0);
 
   $stmt = $pdo->prepare("
-    SELECT a.ItemID, a.StartingPrice, a.BuyNowPrice, a.EndDateTime, i.Title, i.Description, i.SellerID,
+    SELECT a.ItemID, a.StartingPrice, a.BuyNowPrice, a.EndDateTime, i.Title, i.Description, i.SellerID, i.ImagePath,
       (a.Status = 'open' AND a.EndDateTime > NOW()) AS IsLive,
       o.OutcomeStatus, wb.Amount AS WinningAmount, wb.BuyerID AS WinnerID
     FROM Auction a
@@ -44,6 +44,7 @@
 
   $title = $auction['Title'];
   $description = $auction['Description'];
+  $image_path = $auction['ImagePath'];
   $starting_price = $auction['StartingPrice'];
   $end_time = new DateTime($auction['EndDateTime']);
   $is_live = ($auction['IsLive'] == 1);
@@ -119,6 +120,10 @@
 
 <div class="row"> <!-- Row #2 with auction description + bidding info -->
   <div class="col-sm-8"> <!-- Left col with item info -->
+
+    <?php if (!empty($image_path)): ?>
+      <img class="listing-detail-image" src="<?php echo(htmlspecialchars($image_path)); ?>" alt="<?php echo(htmlspecialchars($title)); ?>">
+    <?php endif ?>
 
     <div class="itemDescription">
     <?php echo(nl2br(htmlspecialchars($description))); ?>

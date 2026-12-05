@@ -1,6 +1,10 @@
 # Local database credentials
 config.php
 
+# Uploaded item photos (keep the folder, ignore the files)
+uploads/*
+!uploads/.gitkeep
+
 # macOS / editor
 .DS_Store
 .vscode/
