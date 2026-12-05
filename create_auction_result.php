@@ -124,8 +124,17 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
     if ($size <= 0 || $size > 30 * 1024 * 1024 || !isset($allowed[$mime])) {
       $errors[] = "Photo must be JPEG, PNG, GIF or WebP and at most 30 MB.";
     } else {
-      $uploadFile = $tmp;
-      $uploadExt = $allowed[$mime];
+      $uploadsDir = __DIR__ . '/uploads';
+      if (!is_dir($uploadsDir)) {
+        mkdir($uploadsDir, 0777, true);
+      }
+      @chmod($uploadsDir, 0777);
+      if (!is_writable($uploadsDir)) {
+        $errors[] = "Photo could not be saved: the uploads folder is not writable (run chmod 777 uploads).";
+      } else {
+        $uploadFile = $tmp;
+        $uploadExt = $allowed[$mime];
+      }
     }
   }
 }
@@ -211,19 +220,20 @@ if ($relistItemId > 0) {
 }
 
 // Save a new photo if one was uploaded (relist keeps the old photo when none is chosen).
+$photoWarning = null;
 if ($uploadFile !== null && $uploadExt !== null) {
   $uploadsDir = __DIR__ . '/uploads';
-  if (!is_dir($uploadsDir)) {
-    mkdir($uploadsDir, 0755, true);
-  }
   $imagePath = 'uploads/item_' . $itemId . '.' . $uploadExt;
   // Remove any previous extension for this item id.
   foreach (glob($uploadsDir . '/item_' . $itemId . '.*') as $oldFile) {
     @unlink($oldFile);
   }
   if (move_uploaded_file($uploadFile, __DIR__ . '/' . $imagePath)) {
+    @chmod(__DIR__ . '/' . $imagePath, 0644);
     $imgStmt = $pdo->prepare("UPDATE Item SET ImagePath = ? WHERE ItemID = ? AND SellerID = ?");
     $imgStmt->execute([$imagePath, $itemId, $sellerId]);
+  } else {
+    $photoWarning = 'Auction was created, but the photo could not be saved. Check that the uploads folder is writable.';
   }
 }
 
@@ -242,6 +252,9 @@ $insertAuctionStmt->execute([
 ]);
 $auctionId = (int)$pdo->lastInsertId();
 
+if ($photoWarning !== null) {
+  echo '<div class="alert alert-warning text-center">' . htmlspecialchars($photoWarning) . '</div>';
+}
 echo '<div class="alert alert-success text-center">';
 if ($relistItemId > 0) {
   echo 'Auction was relisted ';

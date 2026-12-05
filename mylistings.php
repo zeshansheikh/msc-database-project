@@ -33,6 +33,7 @@ $sql = "
     i.Title,
     i.Description,
     i.ItemCondition,
+    i.ImagePath,
     c.Name AS CategoryName,
     COUNT(b.BidID) AS BidCount,
     MAX(b.Amount) AS HighestBid
@@ -45,7 +46,7 @@ $sql = "
   GROUP BY
     a.AuctionID, a.StartingPrice, a.ReservePrice, a.StartDateTime,
     a.EndDateTime, a.Status, ao.OutcomeStatus, i.ItemID, i.Title,
-    i.Description, i.ItemCondition, c.Name
+    i.Description, i.ItemCondition, i.ImagePath, c.Name
   ORDER BY a.AuctionID DESC
 ";
 
@@ -82,7 +83,14 @@ $listings = $stmt->fetchAll();
         ?>
         <li class="list-group-item py-3">
           <div class="d-flex justify-content-between align-items-start">
-            <div class="pr-3">
+            <div class="mylistings-thumb mr-3">
+              <?php if (!empty($row['ImagePath'])): ?>
+                <img src="<?= htmlspecialchars($row['ImagePath']) ?>" alt="">
+              <?php else: ?>
+                <div class="mylistings-thumb-empty">No photo</div>
+              <?php endif; ?>
+            </div>
+            <div class="pr-3 flex-grow-1">
               <h5 class="mb-1">
                 <a href="listing.php?auction_id=<?= (int)$row['AuctionID'] ?>">
                   <?= htmlspecialchars($row['Title']) ?>
