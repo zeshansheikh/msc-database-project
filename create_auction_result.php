@@ -104,7 +104,8 @@ if ($endDateRaw === '' || $endTimestamp === false || $endTimestamp <= time()) {
 
 $uploadFile = null;
 $uploadExt = null;
-if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE) {
+$hasNewPhoto = isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE;
+if ($hasNewPhoto) {
   if ($_FILES['itemImage']['error'] !== UPLOAD_ERR_OK) {
     $errors[] = 'The photo could not be uploaded. Please try another file.';
   } else {
@@ -133,6 +134,18 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
         $uploadExt = $allowed[$mime];
       }
     }
+  }
+} else {
+  // New auctions need a photo. Relist may keep an existing ImagePath.
+  $relistHasPhoto = false;
+  if ($relistItemId > 0) {
+    $imgCheck = $pdo->prepare("SELECT ImagePath FROM Item WHERE ItemID = ? AND SellerID = ?");
+    $imgCheck->execute([$relistItemId, $sellerId]);
+    $existingPath = $imgCheck->fetchColumn();
+    $relistHasPhoto = is_string($existingPath) && $existingPath !== '';
+  }
+  if (!$relistHasPhoto) {
+    $errors[] = 'Please add a photo of the item.';
   }
 }
 

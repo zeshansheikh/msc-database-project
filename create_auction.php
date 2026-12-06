@@ -31,7 +31,7 @@ if (isset($_GET['relist_item_id']) && is_numeric($_GET['relist_item_id'])) {
 
 if ($relistId > 0) {
   $itemStmt = $pdo->prepare("
-    SELECT i.ItemID, i.CategoryID, i.Title, i.Description, i.ItemCondition
+    SELECT i.ItemID, i.CategoryID, i.Title, i.Description, i.ItemCondition, i.ImagePath
     FROM Item i
     WHERE i.ItemID = :item_id
       AND i.SellerID = :seller_id
@@ -129,8 +129,21 @@ $endDateValue = $formData['auctionEndDate'] ?? '';
           <div class="form-group row">
             <label for="itemImage" class="col-sm-2 col-form-label text-right">Photo</label>
             <div class="col-sm-10">
-              <input type="file" class="form-control-file" id="itemImage" name="itemImage" accept="image/jpeg,image/png,image/gif,image/webp">
-              <small class="form-text text-muted">Optional. JPEG, PNG, GIF or WebP, max 30&nbsp;MB.<?php if ($relistItem): ?> Leave empty to keep the existing photo.<?php endif; ?></small>
+              <?php
+                $relistHasPhoto = $relistItem && !empty($relistItem['ImagePath']);
+                $photoRequired = !$relistHasPhoto;
+              ?>
+              <input type="file" class="form-control-file" id="itemImage" name="itemImage"
+                     accept="image/jpeg,image/png,image/gif,image/webp"
+                     <?= $photoRequired ? 'required' : '' ?>
+                     data-relist-has-photo="<?= $relistHasPhoto ? '1' : '0' ?>">
+              <small class="form-text text-muted">
+                <span class="text-danger">* Required.</span>
+                JPEG, PNG, GIF or WebP, max 30&nbsp;MB.
+                <?php if ($relistHasPhoto): ?>
+                  Leave empty to keep the existing photo.
+                <?php endif; ?>
+              </small>
             </div>
           </div>
 
@@ -315,6 +328,12 @@ $endDateValue = $formData['auctionEndDate'] ?? '';
     if (!endRaw || isNaN(Date.parse(endRaw)) || Date.parse(endRaw) <= Date.now()) {
       event.preventDefault();
       showError('End date must be in the future.');
+      return;
+    }
+    var relistHasPhoto = document.getElementById('itemImage').getAttribute('data-relist-has-photo') === '1';
+    if (!photo && !relistHasPhoto) {
+      event.preventDefault();
+      showError('Please add a photo of the item.');
       return;
     }
     if (photo && photo.size > 30 * 1024 * 1024) {
