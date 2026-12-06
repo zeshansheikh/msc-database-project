@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="css/custom.css?v=admin-dash6">
+  <link rel="stylesheet" href="css/custom.css?v=sticky-header1">
 
   <title>Group 22 Auctions</title>
 </head>

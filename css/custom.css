@@ -53,9 +53,19 @@ a:hover {
 /* ---------- Site header ---------- */
 
 .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1030;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 1.25rem;
+  margin-bottom: 0;
+  /* Keep content from showing through while scrolling */
+  box-shadow: 0 1px 0 rgba(11, 13, 18, 0.04);
+}
+
+/* Spacing used to live as header margin; keep it on the next block so sticky doesn't leave a gap */
+.site-header + * {
+  margin-top: 1.25rem;
 }
 
 .site-header-top {
@@ -754,9 +764,8 @@ label {
   min-height: calc(100vh - 140px);
   max-width: 1120px;
   margin: 0 auto;
-  border: 1px solid var(--line);
-  border-top: 0;
-  background: var(--surface);
+  border: 0;
+  background: transparent;
 }
 
 .auth-layout-single {
@@ -996,7 +1005,7 @@ label {
   align-items: center;
   justify-content: center;
   padding: 2.25rem 1.75rem;
-  background: var(--paper);
+  background: transparent; /* no cream column around the white card */
 }
 
 .auth-layout-single .auth-main {
