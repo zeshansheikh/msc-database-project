@@ -1,5 +1,4 @@
 <?php
-// Admin page (E2): manage categories and view site statistics.
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to open the admin page.');
 require_once("database.php");
@@ -10,7 +9,6 @@ if (($_SESSION['role'] ?? '') !== 'admin') {
   exit();
 }
 
-// Handle the category forms, then reload the page so a refresh doesn't resubmit.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   $action = $_POST['action'] ?? '';
   $id = (int)($_POST['category_id'] ?? 0);
@@ -22,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $message = ['danger', 'Category names must be between 1 and 100 characters.'];
     }
     else {
-      // Names must be unique (ignoring the category being renamed).
+      // Making sure category names are unique 
       $stmt = $pdo->prepare("SELECT COUNT(*) FROM Category WHERE Name = ? AND CategoryID <> ?");
       $stmt->execute([$name, $id]);
       if ($stmt->fetchColumn() > 0) {
@@ -41,12 +39,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
   }
   else if ($action === 'delete') {
-    // Get the name first, so the message can say which category it was.
     $stmt = $pdo->prepare("SELECT Name FROM Category WHERE CategoryID = ?");
     $stmt->execute([$id]);
     $cat_name = $stmt->fetchColumn();
 
-    // A category can't be deleted while items still use it (foreign key from Item).
+    // A ctaegory can't be deleted if items are still using it
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM Item WHERE CategoryID = ?");
     $stmt->execute([$id]);
     $items = $stmt->fetchColumn();
@@ -63,9 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $message = ['success', 'Category "' . $cat_name . '" deleted.'];
     }
   }
-
   $_SESSION['admin_message'] = $message;
-  // 303 forces a GET after POST (proper PRG; avoids repeat submits).
   header('Location: admin.php', true, 303);
   exit();
 }
@@ -73,7 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $message = $_SESSION['admin_message'] ?? null;
 unset($_SESSION['admin_message']);
 
-// Categories with how many items each one has.
+// Calculates how many items each category has
 $categories = $pdo->query("
   SELECT c.CategoryID, c.Name, COUNT(i.ItemID) AS NumItems
   FROM Category c
@@ -82,7 +77,7 @@ $categories = $pdo->query("
   ORDER BY c.Name
 ")->fetchAll();
 
-// Users per role.
+// Calculates number of users per role
 $users_per_role = $pdo->query("
   SELECT RoleName, COUNT(*) AS NumUsers
   FROM `User`
@@ -90,14 +85,14 @@ $users_per_role = $pdo->query("
   ORDER BY RoleName
 ")->fetchAll();
 
-// Open and closed auctions.
+// Calculates number of open and close auctions
 $auction_status = $pdo->query("
   SELECT Status, COUNT(*) AS NumAuctions
   FROM Auction
   GROUP BY Status
 ")->fetchAll();
 
-// Sales per category: only auctions that closed as 'sold', using the winning bid.
+// Calculates number of sales per category
 $sales_per_category = $pdo->query("
   SELECT c.Name, COUNT(o.AuctionID) AS NumSales, COALESCE(SUM(b.Amount), 0) AS SalesValue
   FROM Category c
@@ -109,7 +104,7 @@ $sales_per_category = $pdo->query("
   ORDER BY SalesValue DESC, c.Name
 ")->fetchAll();
 
-// Total value of everything sold on the site.
+// Calculates the total value of everything sold on the site.
 $total_sales = $pdo->query("
   SELECT COUNT(*) AS NumSales, COALESCE(SUM(b.Amount), 0) AS SalesValue
   FROM Auction_Outcome o
@@ -117,7 +112,7 @@ $total_sales = $pdo->query("
   WHERE o.OutcomeStatus = 'sold'
 ")->fetch();
 
-// The five auctions with the most bids.
+// Calculates the five auctions with the most bids.
 $most_bid = $pdo->query("
   SELECT a.AuctionID, i.Title, a.Status, COUNT(b.BidID) AS NumBids
   FROM Auction a

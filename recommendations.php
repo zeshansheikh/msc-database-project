@@ -1,7 +1,4 @@
 <?php
-// Recommendations (E6): collaborative filtering.
-// Suggests open auctions that other buyers, who bid on the same auctions
-// as this user, are currently bidding on.
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to see recommendations.');
 require_once("database.php");
@@ -15,8 +12,6 @@ if (!in_array($role, ['buyer', 'both', 'admin'], true)) {
   exit();
 }
 
-// Find users who bid on the same auctions as this user, then score each
-// auction they bid on by how many of them bid on it.
 $stmt = $pdo->prepare("
   SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition, a.EndDateTime, a.StartingPrice,
     rec.Score, MAX(b.Amount) AS HighestBid, COUNT(b.BidID) AS NumBids
@@ -42,8 +37,6 @@ $stmt->execute([$user_id, $user_id, $user_id]);
 $recommendations = $stmt->fetchAll();
 $personalised = count($recommendations) > 0;
 
-// New buyers have no bids to compare yet, so show the most popular open
-// auctions instead.
 if (!$personalised) {
   $stmt = $pdo->prepare("
     SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition, a.EndDateTime, a.StartingPrice,

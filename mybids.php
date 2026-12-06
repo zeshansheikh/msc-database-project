@@ -1,7 +1,4 @@
 <?php
-// Auctions this buyer has bid on.
-// Login + buyer-capable role required.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to see your bids.');
 
@@ -19,7 +16,7 @@ if (!in_array($role, $allowedRoles, true)) {
   exit;
 }
 
-// Close any due auctions so won/lost status is up to date.
+// Closes any due auctions so won/lost status is up to date.
 $pdo->exec("CALL close_due_auctions()");
 
 $stmt = $pdo->prepare("

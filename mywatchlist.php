@@ -1,7 +1,4 @@
 <?php
-// Shows auctions the user is watching.
-// Login required.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to see your watchlist.');
 

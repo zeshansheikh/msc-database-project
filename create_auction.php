@@ -1,8 +1,4 @@
 <?php
-// Create / relist auction form.
-// Stays on this page if something is wrong (server or browser checks).
-// Login + seller role required.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to create an auction.');
 
@@ -19,14 +15,12 @@ if (!in_array($role, $allowedRoles, true)) {
   exit;
 }
 
-// Categories for the dropdown
 $catStmt = $pdo->prepare("SELECT CategoryID, Name FROM Category ORDER BY Name ASC");
 $catStmt->execute();
 $categories = $catStmt->fetchAll();
 
 $conditions = ['Unused - New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'For Parts'];
 
-// Relist: load the existing item if the seller owns it and it was unsold
 $relistItem = null;
 $relistId = 0;
 if (isset($_GET['relist_item_id']) && is_numeric($_GET['relist_item_id'])) {
@@ -61,12 +55,10 @@ if ($relistId > 0) {
   $relistItem = $itemStmt->fetch();
 }
 
-// Errors / old input from a failed create_auction_result.php submit
 $formErrors = $_SESSION['auction_form_errors'] ?? [];
 $formData = $_SESSION['auction_form'] ?? [];
 unset($_SESSION['auction_form_errors'], $_SESSION['auction_form']);
 
-// Prefer posted values, then relist defaults, then empty
 $titleValue = $formData['auctionTitle'] ?? ($relistItem['Title'] ?? '');
 $detailsValue = $formData['auctionDetails'] ?? ($relistItem['Description'] ?? '');
 $selectedCategory = isset($formData['auctionCategory'])
@@ -236,7 +228,6 @@ $endDateValue = $formData['auctionEndDate'] ?? '';
 <?php include_once("footer.php"); ?>
 
 <script>
-// Stop the form submit early if prices/dates look wrong (still checked again on the server).
 (function () {
   var form = document.getElementById('createAuctionForm');
   if (!form) return;

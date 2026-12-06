@@ -1,28 +1,23 @@
 <?php
-// Start the login session once, with safer cookie settings.
-// Include this before using $_SESSION anywhere.
-
 if (session_status() === PHP_SESSION_NONE) {
-  // Cookie lasts until the browser closes.
   $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
 
   session_set_cookie_params([
     'lifetime' => 0,
     'path'     => '/',
-    'secure'   => $secure,  // HTTPS only when the site is on HTTPS
-    'httponly' => true,      // Stop JavaScript from reading the session cookie
-    'samesite' => 'Lax',     // Basic CSRF protection for cross-site posts
+    'secure'   => $secure,  
+    'httponly' => true,      
+    'samesite' => 'Lax',     
   ]);
 
   session_start();
 }
 
-// True when someone is logged in.
+
 function is_logged_in() {
   return !empty($_SESSION['logged_in']) && !empty($_SESSION['user_id']);
 }
 
-// Current script + query, e.g. listing.php?auction_id=2
 function current_app_path() {
   $here = basename($_SERVER['PHP_SELF'] ?? 'browse.php');
   if (!empty($_SERVER['QUERY_STRING'])) {
@@ -31,7 +26,6 @@ function current_app_path() {
   return $here;
 }
 
-// Only allow redirects to relative in-app PHP pages (blocks external / javascript: URLs).
 function safe_app_redirect($redirect, $fallback = 'browse.php') {
   $redirect = str_replace(["\r", "\n"], '', trim((string)$redirect));
   $path = parse_url($redirect, PHP_URL_PATH);
@@ -50,8 +44,7 @@ function safe_app_redirect($redirect, $fallback = 'browse.php') {
   return $base . (is_string($query) && $query !== '' ? '?' . $query : '');
 }
 
-// Stop the page and ask the visitor to log in.
-// $message is a short plain-English reason.
+
 function require_login($message = 'Please log in to continue.') {
   if (is_logged_in()) {
     return;
@@ -59,7 +52,7 @@ function require_login($message = 'Please log in to continue.') {
 
   $login_url = 'login.php?redirect=' . rawurlencode(current_app_path());
 
-  // Pull a few live lots so the gate feels like the auction floor, not an empty wall.
+  
   $previews = [];
   try {
     require_once __DIR__ . '/database.php';

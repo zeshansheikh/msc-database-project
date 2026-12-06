@@ -1,7 +1,3 @@
--- COMP0178 Online Auction System
--- Relational schema (MySQL / MariaDB)
--- Role stored on User.RoleName (no Role / User_Role tables)
-
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 

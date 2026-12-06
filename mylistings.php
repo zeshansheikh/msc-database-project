@@ -1,6 +1,4 @@
 <?php
-// Seller's own auctions. Login + seller role required.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to see your listings.');
 

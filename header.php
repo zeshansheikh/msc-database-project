@@ -1,23 +1,17 @@
 <?php
-  // Shared top of every page: session, nav bar, and login popup.
   require_once __DIR__ . '/session_bootstrap.php';
 
-  // Used by the nav links below.
   $is_logged_in = is_logged_in();
   $role = $is_logged_in ? ($_SESSION['role'] ?? '') : '';
 
-  // 'both' and admin can use buyer and seller menus.
   $can_buy  = in_array($role, ['buyer', 'both', 'admin'], true);
   $can_sell = in_array($role, ['seller', 'both', 'admin'], true);
 
-  // Failed login flash — shown on login.php (not a popup).
   $login_error = $_SESSION['login_error'] ?? null;
   unset($_SESSION['login_error']);
 
-  // Send the user back to the page they were on after login / logout.
   $login_redirect = safe_app_redirect(current_app_path(), 'browse.php');
 
-  // Slim header on dedicated login/register pages.
   $is_auth_page = !empty($is_auth_page);
 ?>
 

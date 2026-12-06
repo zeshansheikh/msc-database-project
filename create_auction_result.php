@@ -1,11 +1,7 @@
 <?php
-// Saves a new auction (or relist) after the create form is submitted.
-// If something is wrong, send the user back to the form with their answers kept.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_once __DIR__ . '/database.php';
 
-// Helper: go back to the form and keep what they typed.
 function auction_form_redirect($errors, $relistItemId = 0) {
   $_SESSION['auction_form_errors'] = $errors;
   $_SESSION['auction_form'] = [
@@ -106,7 +102,6 @@ if ($endDateRaw === '' || $endTimestamp === false || $endTimestamp <= time()) {
   $errors[] = 'End date must be in the future.';
 }
 
-// Optional photo — check before writing to the database.
 $uploadFile = null;
 $uploadExt = null;
 if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE) {
@@ -141,7 +136,7 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
   }
 }
 
-// Relist only if this seller owns an unsold, non-live item.
+// The relisting can onlay take place if the seller owns an unsold item whose auction has ended
 if ($relistItemId > 0) {
   $checkStmt = $pdo->prepare("
     SELECT i.ItemID
@@ -210,7 +205,6 @@ if ($relistItemId > 0) {
   $itemId = (int)$pdo->lastInsertId();
 }
 
-// Save photo if one was chosen (relist keeps the old photo when none is chosen).
 $photoWarning = null;
 if ($uploadFile !== null && $uploadExt !== null) {
   $uploadsDir = __DIR__ . '/uploads';

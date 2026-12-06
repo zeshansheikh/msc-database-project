@@ -1,6 +1,4 @@
 <?php
-// Handles the form from register.php.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_once("database.php");
 
@@ -9,7 +7,6 @@ $password = $_POST['password'] ?? '';
 $confirm  = $_POST['passwordConfirmation'] ?? '';
 $role     = $_POST['accountType'] ?? '';
 
-// Check the form values.
 $errors = [];
 
 if ($email === '' || $password === '' || $confirm === '') {
@@ -29,7 +26,6 @@ if (!in_array($role, ['buyer', 'seller', 'both'])) {
   $errors[] = 'Please choose buyer, seller, or buyer and seller.';
 }
 
-// Check the email isn't already taken.
 if (empty($errors)) {
   $stmt = $pdo->prepare("SELECT UserID FROM `User` WHERE Email = ?");
   $stmt->execute([$email]);

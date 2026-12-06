@@ -1,19 +1,14 @@
 <?php
 
-// display_time_remaining:
-// Helper function to help figure out what time to display
 function display_time_remaining($interval) {
 
     if ($interval->days == 0 && $interval->h == 0) {
-      // Less than one hour remaining: print mins + seconds:
       $time_remaining = $interval->format('%im %Ss');
     }
     else if ($interval->days == 0) {
-      // Less than one day remaining: print hrs + mins:
       $time_remaining = $interval->format('%hh %im');
     }
     else {
-      // At least one day remaining: print days + hrs:
       $time_remaining = $interval->format('%ad %hh');
     }
 
@@ -21,19 +16,14 @@ function display_time_remaining($interval) {
 
 }
 
-// print_listing_li:
-// Older list-row layout (kept for any leftover callers).
 function print_listing_li($auction_id, $title, $desc, $price, $num_bids, $end_time)
 {
-  // Truncate long descriptions
   if (strlen($desc) > 250) {
     $desc_shortened = substr($desc, 0, 250) . '...';
   }
   else {
     $desc_shortened = $desc;
   }
-  
-  // Fix language of bid vs. bids
   if ($num_bids == 1) {
     $bid = ' bid';
   }
@@ -41,18 +31,15 @@ function print_listing_li($auction_id, $title, $desc, $price, $num_bids, $end_ti
     $bid = ' bids';
   }
   
-  // Calculate time to auction end
   $now = new DateTime();
   if ($now > $end_time) {
     $time_remaining = 'This auction has ended';
   }
   else {
-    // Get interval:
     $time_to_end = date_diff($now, $end_time);
     $time_remaining = display_time_remaining($time_to_end) . ' remaining';
   }
   
-  // Escape for HTML so titles/descriptions cannot inject scripts.
   $auction_id = (int)$auction_id;
   $safe_title = htmlspecialchars((string)$title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
   $safe_desc = htmlspecialchars((string)$desc_shortened, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -65,8 +52,6 @@ function print_listing_li($auction_id, $title, $desc, $price, $num_bids, $end_ti
   );
 }
 
-// print_listing_tile:
-// Product-grid tile for browse and recommendations (image + title + price).
 function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $image_path = null, $condition = null)
 {
   if ($num_bids == 1) {
@@ -85,7 +70,6 @@ function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $
   }
 
   $auction_id = (int)$auction_id;
-  // Always escape here so callers cannot accidentally pass raw DB text.
   $safe_title = htmlspecialchars((string)$title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
   $href = 'listing.php?auction_id=' . $auction_id;
 

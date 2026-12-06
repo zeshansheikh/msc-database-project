@@ -1,5 +1,4 @@
 <?php
-  // Auction detail page — login required to view.
   require_once __DIR__ . '/session_bootstrap.php';
   require_login('Please log in to view this auction.');
 
@@ -7,7 +6,6 @@
   require("utilities.php");
   require_once("database.php");
 
-  // Message from place_bid.php / buy_now.php, if any:
   $message = $_SESSION['bid_message'] ?? null;
   unset($_SESSION['bid_message']);
   

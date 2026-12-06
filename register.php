@@ -1,5 +1,4 @@
 <?php
-// Registration page (Patina-style auth layout).
 $is_auth_page = true;
 include_once("header.php");
 ?>

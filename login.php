@@ -1,15 +1,12 @@
 <?php
-// Full login page (Patina-style auth layout).
 require_once __DIR__ . '/session_bootstrap.php';
 
-// Where to go after a successful login (relative in-app PHP pages only).
 $redirect = safe_app_redirect(
   $_GET['redirect'] ?? ($_SESSION['login_redirect'] ?? 'browse.php'),
   'browse.php'
 );
 unset($_SESSION['login_redirect']);
 
-// Already signed in — skip the form and go straight back.
 if (is_logged_in()) {
   header('Location: ' . $redirect);
   exit();
@@ -18,7 +15,7 @@ if (is_logged_in()) {
 $is_auth_page = true;
 include_once("header.php");
 
-$login_error_page = $login_error; // set in header.php from the session
+$login_error_page = $login_error; 
 ?>
 
 <div class="auth-page">
