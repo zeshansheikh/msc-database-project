@@ -39,12 +39,19 @@ if (empty($errors)) {
 }
 
 if (!empty($errors)) {
+  $is_auth_page = true;
   include_once("header.php");
-  echo '<div class="container my-4"><div class="alert alert-danger"><ul class="mb-0">';
+  echo '<div class="auth-page"><div class="auth-layout auth-layout-single">';
+  echo '<div class="auth-main"><div class="auth-panel auth-panel-elevated">';
+  echo '<p class="auth-eyebrow">Registration</p>';
+  echo '<h1 class="auth-title">Could not register</h1>';
+  echo '<div class="alert alert-danger"><ul class="mb-0">';
   foreach ($errors as $error) {
     echo '<li>' . htmlspecialchars($error) . '</li>';
   }
-  echo '</ul></div><a href="register.php">Go back and try again</a></div>';
+  echo '</ul></div>';
+  echo '<a class="btn btn-outline-secondary" href="register.php">Back to registration</a>';
+  echo '</div></div></div></div>';
   include_once("footer.php");
   exit();
 }
@@ -62,8 +69,14 @@ $_SESSION['user_id']   = (int)$pdo->lastInsertId();
 $_SESSION['email']     = $email;
 $_SESSION['role']      = $role;
 
+$is_auth_page = true;
 include_once("header.php");
-echo '<div class="container my-4"><div class="alert alert-success">Your account has been created and you are now logged in.</div>';
-echo '<a href="browse.php">Start browsing auctions</a></div>';
+echo '<div class="auth-page"><div class="auth-layout auth-layout-single">';
+echo '<div class="auth-main"><div class="auth-panel auth-panel-elevated text-center">';
+echo '<p class="auth-eyebrow">Success</p>';
+echo '<h1 class="auth-title">Account created</h1>';
+echo '<div class="alert alert-success mb-3">Your account has been created and you are now logged in.</div>';
+echo '<a class="btn btn-primary btn-lg" href="browse.php">Browse auctions</a>';
+echo '</div></div></div></div>';
 include_once("footer.php");
 ?>

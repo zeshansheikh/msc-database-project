@@ -10,15 +10,15 @@
   $can_buy  = in_array($role, ['buyer', 'both', 'admin'], true);
   $can_sell = in_array($role, ['seller', 'both', 'admin'], true);
 
-  // After a failed login we open the modal again on this page.
+  // Failed login flash — shown on login.php (not a popup).
   $login_error = $_SESSION['login_error'] ?? null;
   unset($_SESSION['login_error']);
 
-  // Send the user back to the page they were on after login.
-  $login_redirect = basename($_SERVER['PHP_SELF'] ?? 'browse.php');
-  if (!empty($_SERVER['QUERY_STRING'])) {
-    $login_redirect .= '?' . $_SERVER['QUERY_STRING'];
-  }
+  // Send the user back to the page they were on after login / logout.
+  $login_redirect = safe_app_redirect(current_app_path(), 'browse.php');
+
+  // Slim header on dedicated login/register pages.
+  $is_auth_page = !empty($is_auth_page);
 ?>
 
 
@@ -30,7 +30,10 @@
 
   <link rel="stylesheet" href="css/bootstrap.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-  <link rel="stylesheet" href="css/custom.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/custom.css?v=admin-dash6">
 
   <title>Group 22 Auctions</title>
 </head>
@@ -38,95 +41,57 @@
 
 <body>
 
-<!-- Top bar: brand + login/logout -->
-<nav class="navbar navbar-expand-lg navbar-light bg-light mx-2">
-  <a class="navbar-brand" href="browse.php">Group 22 Auctions</a>
-  <ul class="navbar-nav ml-auto">
-    <li class="nav-item">
-<?php
-  if ($is_logged_in) {
-    echo '<span class="navbar-text mr-3">' . htmlspecialchars($_SESSION['email'] ?? '') . ' (' . htmlspecialchars($role) . ')</span>';
-    echo '<a class="nav-link d-inline" href="logout.php">Logout</a>';
-  } else {
-    echo '<button type="button" class="btn nav-link" data-toggle="modal" data-target="#loginModal">Login</button>';
-  }
-?>
-    </li>
-  </ul>
-</nav>
-
-<!-- Main menu -->
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <ul class="navbar-nav align-middle">
-    <li class="nav-item mx-1">
-      <a class="nav-link" href="browse.php">Browse</a>
-    </li>
-<?php
-  if ($is_logged_in) {
-    echo '
-    <li class="nav-item mx-1">
-      <a class="nav-link" href="notifications.php">Notifications</a>
-    </li>
-    <li class="nav-item mx-1">
-      <a class="nav-link" href="mywatchlist.php">Watchlist</a>
-    </li>';
-  }
-  if ($can_buy) {
-    echo '
-    <li class="nav-item mx-1">
-      <a class="nav-link" href="mybids.php">My Bids</a>
-    </li>
-    <li class="nav-item mx-1">
-      <a class="nav-link" href="recommendations.php">Recommended</a>
-    </li>';
-  }
-  if ($can_sell) {
-    echo '
-    <li class="nav-item mx-1">
-      <a class="nav-link" href="mylistings.php">My Listings</a>
-    </li>
-    <li class="nav-item ml-3">
-      <a class="nav-link btn border-light" href="create_auction.php">+ Create auction</a>
-    </li>';
-  }
-  if ($role === 'admin') {
-    echo '
-    <li class="nav-item ml-3">
-      <a class="nav-link" href="admin.php">Admin</a>
-    </li>';
-  }
-?>
-  </ul>
-</nav>
-
-<!-- Login popup (stays on the same page when the password is wrong) -->
-<div class="modal fade" id="loginModal" tabindex="-1" role="dialog" aria-labelledby="loginModalTitle" aria-hidden="true">
-  <div class="modal-dialog" role="document">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h4 class="modal-title" id="loginModalTitle">Login</h4>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
+<header class="site-header<?= $is_auth_page ? ' site-header-auth' : '' ?>">
+  <div class="container">
+    <div class="site-header-top">
+      <div>
+        <a class="site-brand" href="browse.php">Group 22 Auctions</a>
+        <span class="site-brand-tag">Student auction marketplace</span>
       </div>
-      <div class="modal-body">
-        <div id="loginError" class="alert alert-danger<?php echo $login_error ? '' : ' d-none'; ?>" role="alert">
-          <?php echo $login_error ? htmlspecialchars($login_error) : ''; ?>
-        </div>
-        <form method="POST" action="login_result.php">
-          <input type="hidden" name="redirect" value="<?php echo htmlspecialchars($login_redirect); ?>">
-          <div class="form-group">
-            <label for="email">Email</label>
-            <input type="email" class="form-control" id="email" name="email" placeholder="Email" required>
-          </div>
-          <div class="form-group">
-            <label for="password">Password</label>
-            <input type="password" class="form-control" id="password" name="password" placeholder="Password" required>
-          </div>
-          <button type="submit" class="btn btn-primary form-control">Sign in</button>
-        </form>
-        <div class="text-center">or <a href="register.php">create an account</a></div>
+      <div class="site-user">
+<?php
+  if ($is_logged_in) {
+    echo '<span class="site-user-email">' . htmlspecialchars($_SESSION['email'] ?? '') . ' · ' . htmlspecialchars($role) . '</span>';
+    echo '<a class="btn btn-sm btn-outline-secondary" href="logout.php?redirect=' . rawurlencode($login_redirect) . '">Log out</a>';
+  } elseif ($is_auth_page) {
+    $auth_page_name = basename($_SERVER['PHP_SELF'] ?? '');
+    if ($auth_page_name === 'login.php') {
+      echo '<a class="btn btn-sm btn-primary" href="register.php">Create account</a>';
+    } elseif ($auth_page_name === 'register.php') {
+      echo '<a class="btn btn-sm btn-outline-secondary" href="login.php">Log in</a>';
+    } else {
+      echo '<a class="btn btn-sm btn-outline-secondary" href="login.php?redirect=' . rawurlencode($login_redirect) . '">Log in</a>';
+      echo '<a class="btn btn-sm btn-primary" href="register.php">Create account</a>';
+    }
+  } else {
+    echo '<a class="btn btn-sm btn-outline-secondary" href="login.php?redirect=' . rawurlencode($login_redirect) . '">Log in</a>';
+    echo '<a class="btn btn-sm btn-primary" href="register.php">Create account</a>';
+  }
+?>
       </div>
     </div>
+
+<?php if (!$is_auth_page): ?>
+    <nav class="site-nav navbar-nav flex-row" aria-label="Main">
+      <a class="nav-link" href="browse.php">Browse</a>
+<?php
+  if ($is_logged_in) {
+    echo '<a class="nav-link" href="notifications.php">Notifications</a>';
+    echo '<a class="nav-link" href="mywatchlist.php">Watchlist</a>';
+  }
+  if ($can_buy) {
+    echo '<a class="nav-link" href="mybids.php">My bids</a>';
+    echo '<a class="nav-link" href="recommendations.php">Recommended</a>';
+  }
+  if ($can_sell) {
+    echo '<a class="nav-link" href="mylistings.php">My listings</a>';
+    echo '<a class="nav-link nav-cta" href="create_auction.php">Create auction</a>';
+  }
+  if ($role === 'admin') {
+    echo '<a class="nav-link" href="admin.php">Admin</a>';
+  }
+?>
+    </nav>
+<?php endif; ?>
   </div>
-</div>
+</header>

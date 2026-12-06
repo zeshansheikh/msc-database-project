@@ -18,7 +18,7 @@ if (!in_array($role, ['buyer', 'both', 'admin'], true)) {
 // Find users who bid on the same auctions as this user, then score each
 // auction they bid on by how many of them bid on it.
 $stmt = $pdo->prepare("
-  SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice,
+  SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition, a.EndDateTime, a.StartingPrice,
     rec.Score, MAX(b.Amount) AS HighestBid, COUNT(b.BidID) AS NumBids
   FROM (
     SELECT other.AuctionID, COUNT(DISTINCT other.BuyerID) AS Score
@@ -34,7 +34,7 @@ $stmt = $pdo->prepare("
   WHERE a.Status = 'open' AND a.EndDateTime > NOW()
     AND i.SellerID <> ?
     AND a.AuctionID NOT IN (SELECT AuctionID FROM Bid WHERE BuyerID = ?)
-  GROUP BY a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice, rec.Score
+  GROUP BY a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition, a.EndDateTime, a.StartingPrice, rec.Score
   ORDER BY rec.Score DESC, a.EndDateTime
   LIMIT 10
 ");
@@ -46,7 +46,7 @@ $personalised = count($recommendations) > 0;
 // auctions instead.
 if (!$personalised) {
   $stmt = $pdo->prepare("
-    SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice,
+    SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition, a.EndDateTime, a.StartingPrice,
       MAX(b.Amount) AS HighestBid, COUNT(b.BidID) AS NumBids
     FROM Auction a
     JOIN Item i ON i.ItemID = a.ItemID
@@ -54,7 +54,7 @@ if (!$personalised) {
     WHERE a.Status = 'open' AND a.EndDateTime > NOW()
       AND i.SellerID <> ?
       AND a.AuctionID NOT IN (SELECT AuctionID FROM Bid WHERE BuyerID = ?)
-    GROUP BY a.AuctionID, i.Title, i.Description, i.ImagePath, a.EndDateTime, a.StartingPrice
+    GROUP BY a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition, a.EndDateTime, a.StartingPrice
     ORDER BY NumBids DESC, a.EndDateTime
     LIMIT 10
   ");
@@ -66,7 +66,8 @@ include_once("header.php");
 ?>
 
 <div class="container">
-<h2 class="my-3">Recommendations for you</h2>
+<div class="page-kicker">For you</div>
+<h1 class="page-title">Recommended auctions</h1>
 
 <?php if ($personalised): ?>
   <p class="text-muted">Buyers who bid on the same auctions as you are also bidding on these.</p>
@@ -84,11 +85,12 @@ include_once("header.php");
       $price = $row['HighestBid'] ?? $row['StartingPrice'];
       print_listing_tile(
         $row['AuctionID'],
-        htmlspecialchars($row['Title']),
+        $row['Title'],
         $price,
         $row['NumBids'],
         new DateTime($row['EndDateTime']),
-        $row['ImagePath'] ?? null
+        $row['ImagePath'] ?? null,
+        $row['ItemCondition'] ?? null
       );
     }
   ?>

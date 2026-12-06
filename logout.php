@@ -1,7 +1,10 @@
 <?php
-// Clear the login session and send the user to browse.
+// Clear the login session, then return to the page the user was on
+// (or browse). That page will show the login gate and preserve redirect.
 
 require_once __DIR__ . '/session_bootstrap.php';
+
+$redirect = safe_app_redirect($_GET['redirect'] ?? 'browse.php', 'browse.php');
 
 $_SESSION = [];
 
@@ -21,5 +24,5 @@ if (ini_get('session.use_cookies')) {
 
 session_destroy();
 
-header('Location: browse.php');
+header('Location: ' . $redirect);
 exit();

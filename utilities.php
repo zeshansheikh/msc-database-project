@@ -52,10 +52,14 @@ function print_listing_li($auction_id, $title, $desc, $price, $num_bids, $end_ti
     $time_remaining = display_time_remaining($time_to_end) . ' remaining';
   }
   
-  // Print HTML
+  // Escape for HTML so titles/descriptions cannot inject scripts.
+  $auction_id = (int)$auction_id;
+  $safe_title = htmlspecialchars((string)$title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+  $safe_desc = htmlspecialchars((string)$desc_shortened, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
   echo('
     <li class="list-group-item d-flex justify-content-between">
-    <div class="p-2 mr-5"><h5><a href="listing.php?auction_id=' . $auction_id . '">' . $title . '</a></h5>' . $desc_shortened . '</div>
+    <div class="p-2 mr-5"><h5><a href="listing.php?auction_id=' . $auction_id . '">' . $safe_title . '</a></h5>' . $safe_desc . '</div>
     <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $num_bids . $bid . '<br/>' . $time_remaining . '</div>
   </li>'
   );
@@ -63,7 +67,7 @@ function print_listing_li($auction_id, $title, $desc, $price, $num_bids, $end_ti
 
 // print_listing_tile:
 // Product-grid tile for browse and recommendations (image + title + price).
-function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $image_path = null)
+function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $image_path = null, $condition = null)
 {
   if ($num_bids == 1) {
     $bid = ' bid';
@@ -72,7 +76,8 @@ function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $
   }
 
   $now = new DateTime();
-  if ($now > $end_time) {
+  $ended = ($now > $end_time);
+  if ($ended) {
     $time_remaining = 'Ended';
   } else {
     $time_to_end = date_diff($now, $end_time);
@@ -80,7 +85,8 @@ function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $
   }
 
   $auction_id = (int)$auction_id;
-  $safe_title = $title; // caller should already escape HTML when needed
+  // Always escape here so callers cannot accidentally pass raw DB text.
+  $safe_title = htmlspecialchars((string)$title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
   $href = 'listing.php?auction_id=' . $auction_id;
 
   echo '<div class="col-6 col-md-4 col-lg-3 mb-4">';
@@ -95,8 +101,23 @@ function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $
   echo '</div>';
   echo '<div class="listing-tile-body">';
   echo '<h3 class="listing-tile-title">' . $safe_title . '</h3>';
+  if ($condition !== null && $condition !== '') {
+    echo '<div class="listing-tile-condition">'
+      . htmlspecialchars((string)$condition, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+      . '</div>';
+  }
   echo '<div class="listing-tile-price">£' . number_format((float)$price, 2) . '</div>';
-  echo '<div class="listing-tile-meta">' . (int)$num_bids . $bid . ' · ' . $time_remaining . '</div>';
+  echo '<div class="listing-tile-meta">' . (int)$num_bids . $bid . ' · ';
+  if ($ended) {
+    echo 'Ended';
+  } else {
+    echo '<span class="countdown-inline" data-countdown-end="'
+      . htmlspecialchars($end_time->format('c'), ENT_QUOTES, 'UTF-8')
+      . '" data-countdown-suffix=" left">'
+      . htmlspecialchars($time_remaining, ENT_QUOTES, 'UTF-8')
+      . '</span>';
+  }
+  echo '</div>';
   echo '</div>';
   echo '</a>';
   echo '</div>';

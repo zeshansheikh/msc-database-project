@@ -49,7 +49,7 @@ $offset = ($page - 1) * $perPage;
 
 // The derived table gives exactly one row per auction and avoids duplicate
 // listings when an auction has several bids.
-$listSql = "SELECT a.AuctionID, i.Title, i.Description, i.ImagePath,
+$listSql = "SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition,
     a.EndDateTime,
     COALESCE(b.HighestBid, a.StartingPrice) AS CurrentPrice,
     COALESCE(b.BidCount, 0) AS BidCount
@@ -83,8 +83,9 @@ function browse_page_url($pageNumber, $keyword, $category, $ordering) {
 include_once __DIR__ . '/header.php';
 ?>
 <div class="container mt-4">
-  <h2 class="mb-3">Browse auction listings</h2>
-  <form method="get" action="browse.php" class="mb-4">
+  <div class="page-kicker">Catalogue</div>
+  <h1 class="page-title">Currently taking bids</h1>
+  <form method="get" action="browse.php" class="browse-toolbar">
     <div class="form-row align-items-end">
       <div class="form-group col-md-5">
         <label for="keyword">Search items</label>
@@ -116,7 +117,7 @@ include_once __DIR__ . '/header.php';
     </div>
   </form>
 
-  <p><?= $total ?> active auction<?= $total === 1 ? '' : 's' ?> found.</p>
+  <p class="browse-count"><?= $total ?> active auction<?= $total === 1 ? '' : 's' ?> found.</p>
   <?php if (!$listings): ?>
     <div class="alert alert-info">No active auctions match your search. Try another keyword or category.</div>
   <?php else: ?>
@@ -125,11 +126,12 @@ include_once __DIR__ . '/header.php';
         <?php
           print_listing_tile(
               (int)$listing['AuctionID'],
-              browse_escape($listing['Title']),
+              $listing['Title'],
               (float)$listing['CurrentPrice'],
               (int)$listing['BidCount'],
               new DateTime($listing['EndDateTime']),
-              $listing['ImagePath'] ?? null
+              $listing['ImagePath'] ?? null,
+              $listing['ItemCondition'] ?? null
           );
         ?>
       <?php endforeach; ?>
