@@ -1,22 +1,13 @@
-<?php include_once("header.php")?>
-<?php require("utilities.php")?>
-<?php require_once("database.php")?>
-
 <?php
-  // Only logged-in users can view auctions.
-  if (!isset($_SESSION['user_id'])) {
-    echo '<div class="container my-4">
-            <h4>Please log in to view this auction.</h4>
-            <button class="btn btn-primary" data-toggle="modal" data-target="#loginModal">Log in</button>
-            or <a href="register.php">create an account</a>
-          </div>';
-    include_once("footer.php");
-    exit();
-  }
-?>
+  // Auction detail page — login required to view.
+  require_once __DIR__ . '/session_bootstrap.php';
+  require_login('Please log in to view this auction.');
 
-<?php
-  // Message from place_bid.php, if any:
+  include_once("header.php");
+  require("utilities.php");
+  require_once("database.php");
+
+  // Message from place_bid.php / buy_now.php, if any:
   $message = $_SESSION['bid_message'] ?? null;
   unset($_SESSION['bid_message']);
   
@@ -103,18 +94,17 @@
   </div>
   <div class="col-sm-4 align-self-center"> <!-- Right col -->
 <?php
-  /* The following watchlist functionality uses JavaScript, but could
-     just as easily use PHP as in other places in the code */
+  // Watchlist buttons when the auction is still open.
   if ($is_live):
 ?>
-    <div id="watch_nowatch" <?php if ($has_session && $watching) echo('style="display: none"');?> >
+    <div id="watch_nowatch" <?php if ($watching) echo('style="display: none"');?> >
       <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addToWatchlist()">+ Add to watchlist</button>
     </div>
-    <div id="watch_watching" <?php if (!$has_session || !$watching) echo('style="display: none"');?> >
+    <div id="watch_watching" <?php if (!$watching) echo('style="display: none"');?> >
       <button type="button" class="btn btn-success btn-sm" disabled>Watching</button>
       <button type="button" class="btn btn-danger btn-sm" onclick="removeFromWatchlist()">Remove watch</button>
     </div>
-<?php endif /* Print nothing otherwise */ ?>
+<?php endif; ?>
   </div>
 </div>
 
@@ -122,7 +112,9 @@
   <div class="col-sm-8"> <!-- Left col with item info -->
 
     <?php if (!empty($image_path)): ?>
-      <img class="listing-detail-image" src="<?php echo(htmlspecialchars($image_path)); ?>" alt="<?php echo(htmlspecialchars($title)); ?>">
+      <div class="listing-detail-image-wrap">
+        <img class="listing-detail-image" src="<?php echo(htmlspecialchars($image_path)); ?>" alt="<?php echo(htmlspecialchars($title)); ?>">
+      </div>
     <?php endif ?>
 
     <div class="itemDescription">

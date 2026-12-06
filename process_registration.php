@@ -1,7 +1,7 @@
 <?php
 // Handles the form from register.php.
 
-session_start();
+require_once __DIR__ . '/session_bootstrap.php';
 require_once("database.php");
 
 $email    = trim($_POST['email'] ?? '');
