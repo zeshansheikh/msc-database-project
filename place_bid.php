@@ -81,7 +81,7 @@ $stmt->execute([$auction_id, $user_id, $amount]);
 $stmt = $pdo->prepare(
     "UPDATE Auction
     SET EndDateTime = NOW() + INTERVAL 2 MINUTE
-    WHERE AuctionId = ? AND EndDateTime < NOW() + INTERVAL 2 MINUTE"
+    WHERE AuctionID = ? AND EndDateTime < NOW() + INTERVAL 2 MINUTE"
 );
 $stmt->execute([$auction_id]);
 $extended = ($stmt->rowCount() > 0);

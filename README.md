@@ -32,8 +32,8 @@ Faculty starter code (PHP + Bootstrap + jQuery) extended with a MySQL/MariaDB da
    user/password/port (XAMPP: `root` / empty / 3306; MAMP: `root` / `root` / 8889).
    `config.php` is gitignored — never commit it.
 
-5. **Check the connection.** Open `db_test.php` in the browser. You should see 9 tables and
-   8 categories. Then open `browse.php` to see the starter site.
+5. **Check the connection.** Open phpMyAdmin and confirm the `auction_system` database has
+   the expected tables, then open `browse.php` to see the site.
 
 ## Working on the code
 

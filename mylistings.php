@@ -1,6 +1,4 @@
 <?php
-// Seller's own auctions. Login + seller role required.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to see your listings.');
 
@@ -17,7 +15,22 @@ if (!in_array($role, $allowedRoles, true)) {
   exit;
 }
 
-// 2. Get seller's auctions and outcome status
+$perPage = 10;
+$page = filter_input(INPUT_GET, 'page', FILTER_VALIDATE_INT);
+$page = ($page !== false && $page !== null && $page > 0) ? $page : 1;
+
+$countStmt = $pdo->prepare("
+  SELECT COUNT(*)
+  FROM Auction a
+  JOIN Item i ON a.ItemID = i.ItemID
+  WHERE i.SellerID = :seller_id
+");
+$countStmt->execute(['seller_id' => $userId]);
+$total = (int)$countStmt->fetchColumn();
+$maxPage = max(1, (int)ceil($total / $perPage));
+$page = min($page, $maxPage);
+$offset = ($page - 1) * $perPage;
+
 $sql = "
   SELECT
     a.AuctionID,
@@ -34,7 +47,14 @@ $sql = "
     i.ImagePath,
     c.Name AS CategoryName,
     COUNT(b.BidID) AS BidCount,
-    MAX(b.Amount) AS HighestBid
+    MAX(b.Amount) AS HighestBid,
+    EXISTS (
+      SELECT 1
+      FROM Auction live
+      WHERE live.ItemID = i.ItemID
+        AND live.Status = 'open'
+        AND live.EndDateTime > NOW()
+    ) AS HasLiveAuction
   FROM Auction a
   JOIN Item i ON a.ItemID = i.ItemID
   JOIN Category c ON i.CategoryID = c.CategoryID
@@ -46,11 +66,19 @@ $sql = "
     a.EndDateTime, a.Status, ao.OutcomeStatus, i.ItemID, i.Title,
     i.Description, i.ItemCondition, i.ImagePath, c.Name
   ORDER BY a.AuctionID DESC
+  LIMIT :limit OFFSET :offset
 ";
 
 $stmt = $pdo->prepare($sql);
-$stmt->execute(['seller_id' => $userId]);
+$stmt->bindValue(':seller_id', $userId, PDO::PARAM_INT);
+$stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
+$stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
+$stmt->execute();
 $listings = $stmt->fetchAll();
+
+function mylistings_page_url($pageNumber) {
+  return 'mylistings.php?' . http_build_query(['page' => $pageNumber]);
+}
 ?>
 
 <div class="container my-4">
@@ -59,11 +87,12 @@ $listings = $stmt->fetchAll();
     <a href="create_auction.php" class="btn btn-primary">+ Create auction</a>
   </div>
 
-  <?php if (count($listings) === 0): ?>
+  <?php if ($total === 0): ?>
     <div class="alert alert-info">
       You haven't created any listings yet. <a href="create_auction.php">Create your first auction</a>.
     </div>
   <?php else: ?>
+    <p class="text-muted mb-3"><?= $total ?> listing<?= $total === 1 ? '' : 's' ?> · page <?= $page ?> of <?= $maxPage ?></p>
     <ul class="list-group">
       <?php foreach ($listings as $row): ?>
         <?php
@@ -74,10 +103,23 @@ $listings = $stmt->fetchAll();
           $currentPrice = $row['StartingPrice'];
         }
 
-        // Relist only if the auction has ended/closed without sale
+        // Relist only if this auction finished unsold and the item has no live auction.
         $isFinished = ($row['Status'] !== 'open') || (strtotime($row['EndDateTime']) <= time());
         $isUnsold = ($row['OutcomeStatus'] !== 'sold');
-        $canRelist = $isFinished && $isUnsold;
+        $hasLive = !empty($row['HasLiveAuction']);
+        $canRelist = $isFinished && $isUnsold && !$hasLive;
+
+        if ($row['OutcomeStatus'] === 'no_bids') {
+          $statusLabel = 'closed with no bids';
+        } elseif ($row['OutcomeStatus'] === 'reserve_not_met') {
+          $statusLabel = 'closed — reserve not met';
+        } elseif ($row['OutcomeStatus'] === 'sold') {
+          $statusLabel = 'closed — sold';
+        } elseif ($row['Status'] === 'open' && !$isFinished) {
+          $statusLabel = 'open';
+        } else {
+          $statusLabel = $row['Status'];
+        }
         ?>
         <li class="list-group-item py-3">
           <div class="d-flex justify-content-between align-items-start">
@@ -97,10 +139,7 @@ $listings = $stmt->fetchAll();
               <p class="mb-1 text-muted">
                 <?= htmlspecialchars($row['CategoryName']) ?> &middot;
                 <?= htmlspecialchars($row['ItemCondition']) ?> &middot;
-                Status: <strong><?= htmlspecialchars($row['Status']) ?></strong>
-                <?php if (!empty($row['OutcomeStatus'])): ?>
-                  (<?= htmlspecialchars($row['OutcomeStatus']) ?>)
-                <?php endif; ?>
+                Status: <strong><?= htmlspecialchars($statusLabel) ?></strong>
               </p>
               <p class="mb-0"><?= htmlspecialchars($row['Description']) ?></p>
 
@@ -123,6 +162,24 @@ $listings = $stmt->fetchAll();
         </li>
       <?php endforeach; ?>
     </ul>
+
+    <?php if ($maxPage > 1): ?>
+      <nav class="mt-4" aria-label="My listings pages">
+        <ul class="pagination justify-content-center">
+          <?php if ($page > 1): ?>
+            <li class="page-item"><a class="page-link" href="<?= htmlspecialchars(mylistings_page_url($page - 1)) ?>">Previous</a></li>
+          <?php endif; ?>
+          <?php for ($p = max(1, $page - 2); $p <= min($maxPage, $page + 2); $p++): ?>
+            <li class="page-item <?= $p === $page ? 'active' : '' ?>">
+              <a class="page-link" href="<?= htmlspecialchars(mylistings_page_url($p)) ?>"><?= $p ?></a>
+            </li>
+          <?php endfor; ?>
+          <?php if ($page < $maxPage): ?>
+            <li class="page-item"><a class="page-link" href="<?= htmlspecialchars(mylistings_page_url($page + 1)) ?>">Next</a></li>
+          <?php endif; ?>
+        </ul>
+      </nav>
+    <?php endif; ?>
   <?php endif; ?>
 </div>
 

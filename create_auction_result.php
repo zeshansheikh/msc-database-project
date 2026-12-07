@@ -1,11 +1,7 @@
 <?php
-// Saves a new auction (or relist) after the create form is submitted.
-// If something is wrong, send the user back to the form with their answers kept.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_once __DIR__ . '/database.php';
 
-// Helper: go back to the form and keep what they typed.
 function auction_form_redirect($errors, $relistItemId = 0) {
   $_SESSION['auction_form_errors'] = $errors;
   $_SESSION['auction_form'] = [
@@ -106,10 +102,10 @@ if ($endDateRaw === '' || $endTimestamp === false || $endTimestamp <= time()) {
   $errors[] = 'End date must be in the future.';
 }
 
-// Optional photo — check before writing to the database.
 $uploadFile = null;
 $uploadExt = null;
-if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE) {
+$hasNewPhoto = isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_NO_FILE;
+if ($hasNewPhoto) {
   if ($_FILES['itemImage']['error'] !== UPLOAD_ERR_OK) {
     $errors[] = 'The photo could not be uploaded. Please try another file.';
   } else {
@@ -139,9 +135,21 @@ if (isset($_FILES['itemImage']) && $_FILES['itemImage']['error'] !== UPLOAD_ERR_
       }
     }
   }
+} else {
+  // New auctions need a photo. Relist may keep an existing ImagePath.
+  $relistHasPhoto = false;
+  if ($relistItemId > 0) {
+    $imgCheck = $pdo->prepare("SELECT ImagePath FROM Item WHERE ItemID = ? AND SellerID = ?");
+    $imgCheck->execute([$relistItemId, $sellerId]);
+    $existingPath = $imgCheck->fetchColumn();
+    $relistHasPhoto = is_string($existingPath) && $existingPath !== '';
+  }
+  if (!$relistHasPhoto) {
+    $errors[] = 'Please add a photo of the item.';
+  }
 }
 
-// Relist only if this seller owns an unsold, non-live item.
+// The relisting can onlay take place if the seller owns an unsold item whose auction has ended
 if ($relistItemId > 0) {
   $checkStmt = $pdo->prepare("
     SELECT i.ItemID
@@ -210,7 +218,6 @@ if ($relistItemId > 0) {
   $itemId = (int)$pdo->lastInsertId();
 }
 
-// Save photo if one was chosen (relist keeps the old photo when none is chosen).
 $photoWarning = null;
 if ($uploadFile !== null && $uploadExt !== null) {
   $uploadsDir = __DIR__ . '/uploads';

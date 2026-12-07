@@ -1,7 +1,4 @@
 <?php
-// Shows in-site notifications for the logged-in user.
-// Login required.
-
 require_once __DIR__ . '/session_bootstrap.php';
 require_login('Please log in to see your notifications.');
 

@@ -1,10 +1,6 @@
 <?php
-// Shared database connection. Include with: require_once("database.php");
-// Then use $pdo with prepared statements.
-
 require_once(__DIR__ . "/config.php");
 
-// To make sure PHP and MySQL agree on timezone.
 date_default_timezone_set('Europe/London');
 
 try {
