@@ -75,13 +75,9 @@
     $stmt->execute([$auction['ItemID'], $auction_id]);
     $relisted_id = $stmt->fetchColumn();
   }
-  $has_session = ($user_id != null);
-  $watching = false;
-  if ($has_session) {
-    $stmt = $pdo->prepare("SELECT COUNT(*) FROM Watchlist WHERE UserID = ? AND AuctionID = ?");
-    $stmt->execute([$user_id, $auction_id]);
-    $watching = ($stmt->fetchColumn() > 0);
-  }
+  $stmt = $pdo->prepare("SELECT COUNT(*) FROM Watchlist WHERE UserID = ? AND AuctionID = ?");
+  $stmt->execute([$user_id, $auction_id]);
+  $watching = ($stmt->fetchColumn() > 0);
 ?>
 
 

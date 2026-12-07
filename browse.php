@@ -8,9 +8,29 @@ function browse_escape($value) {
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+$allowedConditions = ['Unused - New', 'Used - Like New', 'Used - Good', 'Used - Fair', 'For Parts'];
+
 $keyword = trim((string)($_GET['keyword'] ?? ''));
 $category = filter_input(INPUT_GET, 'cat', FILTER_VALIDATE_INT);
 $category = ($category !== false && $category !== null && $category > 0) ? $category : null;
+
+$condition = trim((string)($_GET['condition'] ?? ''));
+if ($condition !== '' && !in_array($condition, $allowedConditions, true)) {
+    $condition = '';
+}
+
+$minPriceRaw = trim((string)($_GET['min_price'] ?? ''));
+$maxPriceRaw = trim((string)($_GET['max_price'] ?? ''));
+$minPrice = ($minPriceRaw !== '' && is_numeric($minPriceRaw) && (float)$minPriceRaw >= 0)
+    ? round((float)$minPriceRaw, 2) : null;
+$maxPrice = ($maxPriceRaw !== '' && is_numeric($maxPriceRaw) && (float)$maxPriceRaw >= 0)
+    ? round((float)$maxPriceRaw, 2) : null;
+if ($minPrice !== null && $maxPrice !== null && $minPrice > $maxPrice) {
+    $tmp = $minPrice;
+    $minPrice = $maxPrice;
+    $maxPrice = $tmp;
+}
+
 $ordering = (string)($_GET['order_by'] ?? 'date');
 $sortOptions = [
     'pricelow' => 'CurrentPrice ASC, a.EndDateTime ASC, a.AuctionID ASC',
@@ -36,8 +56,28 @@ if ($category !== null) {
     $where[] = 'i.CategoryID = :category_id';
     $params[':category_id'] = $category;
 }
+if ($condition !== '') {
+    $where[] = 'i.ItemCondition = :item_condition';
+    $params[':item_condition'] = $condition;
+}
+if ($minPrice !== null) {
+    $where[] = 'COALESCE(b.HighestBid, a.StartingPrice) >= :min_price';
+    $params[':min_price'] = $minPrice;
+}
+if ($maxPrice !== null) {
+    $where[] = 'COALESCE(b.HighestBid, a.StartingPrice) <= :max_price';
+    $params[':max_price'] = $maxPrice;
+}
 $whereSql = implode(' AND ', $where);
-$countSql = "SELECT COUNT(*) FROM Auction a JOIN Item i ON i.ItemID = a.ItemID WHERE $whereSql";
+
+$fromSql = "FROM Auction a
+    JOIN Item i ON i.ItemID = a.ItemID
+    LEFT JOIN (
+        SELECT AuctionID, MAX(Amount) AS HighestBid, COUNT(*) AS BidCount
+        FROM Bid GROUP BY AuctionID
+    ) b ON b.AuctionID = a.AuctionID";
+
+$countSql = "SELECT COUNT(*) $fromSql WHERE $whereSql";
 $countStmt = $pdo->prepare($countSql);
 $countStmt->execute($params);
 $total = (int)$countStmt->fetchColumn();
@@ -45,37 +85,46 @@ $maxPage = max(1, (int)ceil($total / $perPage));
 $page = min($page, $maxPage);
 $offset = ($page - 1) * $perPage;
 
-// The derived table gives exactly one row per auction and avoids duplicate
-// listings when an auction has several bids.
 $listSql = "SELECT a.AuctionID, i.Title, i.Description, i.ImagePath, i.ItemCondition,
     a.EndDateTime,
     COALESCE(b.HighestBid, a.StartingPrice) AS CurrentPrice,
     COALESCE(b.BidCount, 0) AS BidCount
-    FROM Auction a
-    JOIN Item i ON i.ItemID = a.ItemID
-    LEFT JOIN (
-        SELECT AuctionID, MAX(Amount) AS HighestBid, COUNT(*) AS BidCount
-        FROM Bid GROUP BY AuctionID
-    ) b ON b.AuctionID = a.AuctionID
+    $fromSql
     WHERE $whereSql
     ORDER BY {$sortOptions[$ordering]}
     LIMIT :limit OFFSET :offset";
 $stmt = $pdo->prepare($listSql);
 foreach ($params as $name => $value) {
-    $stmt->bindValue($name, $value, $name === ':category_id' ? PDO::PARAM_INT : PDO::PARAM_STR);
+    $type = PDO::PARAM_STR;
+    if ($name === ':category_id') {
+        $type = PDO::PARAM_INT;
+    } elseif ($name === ':min_price' || $name === ':max_price') {
+        $type = PDO::PARAM_STR; 
+    }
+    $stmt->bindValue($name, $value, $type);
 }
 $stmt->bindValue(':limit', $perPage, PDO::PARAM_INT);
 $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
 $stmt->execute();
 $listings = $stmt->fetchAll();
 
-function browse_page_url($pageNumber, $keyword, $category, $ordering) {
-    return 'browse.php?' . http_build_query([
+function browse_page_url($pageNumber, $keyword, $category, $ordering, $condition, $minPrice, $maxPrice) {
+    $query = [
         'keyword' => $keyword,
         'cat' => $category ?? 'all',
         'order_by' => $ordering,
         'page' => $pageNumber,
-    ]);
+    ];
+    if ($condition !== '') {
+        $query['condition'] = $condition;
+    }
+    if ($minPrice !== null) {
+        $query['min_price'] = $minPrice;
+    }
+    if ($maxPrice !== null) {
+        $query['max_price'] = $maxPrice;
+    }
+    return 'browse.php?' . http_build_query($query);
 }
 
 include_once __DIR__ . '/header.php';
@@ -113,11 +162,30 @@ include_once __DIR__ . '/header.php';
         <button class="btn btn-primary" type="submit">Search</button>
       </div>
     </div>
+    <div class="form-row align-items-end">
+      <div class="form-group col-md-4">
+        <label for="condition">Condition</label>
+        <select class="form-control" id="condition" name="condition">
+          <option value="">All conditions</option>
+          <?php foreach ($allowedConditions as $cond): ?>
+            <option value="<?= browse_escape($cond) ?>" <?= $condition === $cond ? 'selected' : '' ?>><?= browse_escape($cond) ?></option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="form-group col-md-2">
+        <label for="min_price">Min price</label>
+        <input class="form-control" type="number" id="min_price" name="min_price" min="0" step="0.01" placeholder="0" value="<?= $minPrice !== null ? browse_escape(number_format($minPrice, 2, '.', '')) : '' ?>">
+      </div>
+      <div class="form-group col-md-2">
+        <label for="max_price">Max price</label>
+        <input class="form-control" type="number" id="max_price" name="max_price" min="0" step="0.01" placeholder="Any" value="<?= $maxPrice !== null ? browse_escape(number_format($maxPrice, 2, '.', '')) : '' ?>">
+      </div>
+    </div>
   </form>
 
   <p class="browse-count"><?= $total ?> active auction<?= $total === 1 ? '' : 's' ?> found.</p>
   <?php if (!$listings): ?>
-    <div class="alert alert-info">No active auctions match your search. Try another keyword or category.</div>
+    <div class="alert alert-info">No active auctions match your filters. Try another keyword, category, condition, or price range.</div>
   <?php else: ?>
     <div class="row">
       <?php foreach ($listings as $listing): ?>
@@ -140,13 +208,13 @@ include_once __DIR__ . '/header.php';
     <nav class="mt-4" aria-label="Auction result pages">
       <ul class="pagination justify-content-center">
         <?php if ($page > 1): ?>
-          <li class="page-item"><a class="page-link" href="<?= browse_escape(browse_page_url($page - 1, $keyword, $category, $ordering)) ?>">Previous</a></li>
+          <li class="page-item"><a class="page-link" href="<?= browse_escape(browse_page_url($page - 1, $keyword, $category, $ordering, $condition, $minPrice, $maxPrice)) ?>">Previous</a></li>
         <?php endif; ?>
         <?php for ($p = max(1, $page - 2); $p <= min($maxPage, $page + 2); $p++): ?>
-          <li class="page-item <?= $p === $page ? 'active' : '' ?>"><a class="page-link" href="<?= browse_escape(browse_page_url($p, $keyword, $category, $ordering)) ?>"><?= $p ?></a></li>
+          <li class="page-item <?= $p === $page ? 'active' : '' ?>"><a class="page-link" href="<?= browse_escape(browse_page_url($p, $keyword, $category, $ordering, $condition, $minPrice, $maxPrice)) ?>"><?= $p ?></a></li>
         <?php endfor; ?>
         <?php if ($page < $maxPage): ?>
-          <li class="page-item"><a class="page-link" href="<?= browse_escape(browse_page_url($page + 1, $keyword, $category, $ordering)) ?>">Next</a></li>
+          <li class="page-item"><a class="page-link" href="<?= browse_escape(browse_page_url($page + 1, $keyword, $category, $ordering, $condition, $minPrice, $maxPrice)) ?>">Next</a></li>
         <?php endif; ?>
       </ul>
     </nav>

@@ -16,42 +16,6 @@ function display_time_remaining($interval) {
 
 }
 
-function print_listing_li($auction_id, $title, $desc, $price, $num_bids, $end_time)
-{
-  if (strlen($desc) > 250) {
-    $desc_shortened = substr($desc, 0, 250) . '...';
-  }
-  else {
-    $desc_shortened = $desc;
-  }
-  if ($num_bids == 1) {
-    $bid = ' bid';
-  }
-  else {
-    $bid = ' bids';
-  }
-  
-  $now = new DateTime();
-  if ($now > $end_time) {
-    $time_remaining = 'This auction has ended';
-  }
-  else {
-    $time_to_end = date_diff($now, $end_time);
-    $time_remaining = display_time_remaining($time_to_end) . ' remaining';
-  }
-  
-  $auction_id = (int)$auction_id;
-  $safe_title = htmlspecialchars((string)$title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-  $safe_desc = htmlspecialchars((string)$desc_shortened, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-  echo('
-    <li class="list-group-item d-flex justify-content-between">
-    <div class="p-2 mr-5"><h5><a href="listing.php?auction_id=' . $auction_id . '">' . $safe_title . '</a></h5>' . $safe_desc . '</div>
-    <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $num_bids . $bid . '<br/>' . $time_remaining . '</div>
-  </li>'
-  );
-}
-
 function print_listing_tile($auction_id, $title, $price, $num_bids, $end_time, $image_path = null, $condition = null)
 {
   if ($num_bids == 1) {
