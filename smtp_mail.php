@@ -32,7 +32,8 @@ function smtp_send_mail(
   string $fromName,
   string $toEmail,
   string $subject,
-  string $body
+  string $body,
+  ?string $htmlBody = null
 ): bool {
   $errno = 0;
   $errstr = '';
@@ -69,21 +70,46 @@ function smtp_send_mail(
 
   $safeSubject = preg_replace("/[\r\n]+/", ' ', $subject);
   $safeFromName = preg_replace("/[\r\n\"]+/", '', $fromName);
+
+  $normalize = static function (string $content): string {
+    $content = str_replace(["\r\n", "\r"], "\n", $content);
+    $content = str_replace("\n", "\r\n", $content);
+    // Dot-stuff lines that start with '.'
+    return preg_replace('/^\./m', '..', $content);
+  };
+
   $headers = [
     'Date: ' . date('r'),
     'From: ' . sprintf('"%s" <%s>', $safeFromName, $fromEmail),
     'To: <' . $toEmail . '>',
     'Subject: ' . $safeSubject,
     'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8',
-    'Content-Transfer-Encoding: 8bit',
   ];
-  $normalizedBody = str_replace(["\r\n", "\r"], "\n", $body);
-  $normalizedBody = str_replace("\n", "\r\n", $normalizedBody);
-  // Dot-stuff lines that start with '.'
-  $normalizedBody = preg_replace('/^\./m', '..', $normalizedBody);
 
-  $data = implode("\r\n", $headers) . "\r\n\r\n" . $normalizedBody . "\r\n.";
+  if ($htmlBody !== null && $htmlBody !== '') {
+    $boundary = 'b_' . bin2hex(random_bytes(12));
+    $headers[] = 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
+    $parts = [
+      '--' . $boundary,
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: 8bit',
+      '',
+      $normalize($body),
+      '--' . $boundary,
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: 8bit',
+      '',
+      $normalize($htmlBody),
+      '--' . $boundary . '--',
+    ];
+    $payload = implode("\r\n", $parts);
+  } else {
+    $headers[] = 'Content-Type: text/plain; charset=UTF-8';
+    $headers[] = 'Content-Transfer-Encoding: 8bit';
+    $payload = $normalize($body);
+  }
+
+  $data = implode("\r\n", $headers) . "\r\n\r\n" . $payload . "\r\n.";
   fwrite($fp, $data . "\r\n");
   smtp_expect($fp, [250]);
   smtp_cmd($fp, 'QUIT', [221]);

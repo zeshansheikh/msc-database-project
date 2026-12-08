@@ -2,6 +2,7 @@
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/smtp_mail.php';
+require_once __DIR__ . '/email_template.php';
 
 $stmt = $pdo->query("
   SELECT e.DeliveryID, e.AttemptCount, n.Message, n.Type, u.Email, i.Title AS ItemTitle
@@ -23,10 +24,13 @@ $smtpOn = !empty($smtp_enabled);
 foreach ($rows as $row) {
   $to = $row['Email'];
   $title = trim((string)($row['ItemTitle'] ?? ''));
+  $type = (string)($row['Type'] ?? '');
   $subject = $title !== ''
-    ? ('Auction update: ' . $row['Type'] . ': ' . $title)
-    : ('Auction update: ' . $row['Type']);
-  $body = $row['Message'];
+    ? ('Group 22 Auctions: ' . $title)
+    : ('Group 22 Auctions: ' . $type);
+  $bodies = auction_email_bodies((string)$row['Message'], $title, $type);
+  $body = $bodies['text'];
+  $htmlBody = $bodies['html'];
   $ok = false;
   $error = null;
 
@@ -41,13 +45,23 @@ foreach ($rows as $row) {
         (string)$smtp_from_name,
         $to,
         $subject,
-        $body
+        $body,
+        $htmlBody
       );
       $ok = true;
     } else {
+      $boundary = 'b_' . bin2hex(random_bytes(8));
       $headers = 'From: ' . ($smtp_from_email ?? 'noreply@localhost')
-        . "\r\nContent-Type: text/plain; charset=UTF-8\r\n";
-      $ok = @mail($to, $subject, $body, $headers);
+        . "\r\nMIME-Version: 1.0"
+        . "\r\nContent-Type: multipart/alternative; boundary=\"{$boundary}\"\r\n";
+      $mailBody = "--{$boundary}\r\n"
+        . "Content-Type: text/plain; charset=UTF-8\r\n\r\n"
+        . $body . "\r\n"
+        . "--{$boundary}\r\n"
+        . "Content-Type: text/html; charset=UTF-8\r\n\r\n"
+        . $htmlBody . "\r\n"
+        . "--{$boundary}--";
+      $ok = @mail($to, $subject, $mailBody, $headers);
       if (!$ok) {
         $error = 'mail() returned false (set $smtp_enabled=true in config.php for SMTP)';
       }

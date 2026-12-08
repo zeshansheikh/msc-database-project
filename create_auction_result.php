@@ -221,9 +221,16 @@ if ($relistItemId > 0) {
 $photoWarning = null;
 if ($uploadFile !== null && $uploadExt !== null) {
   $uploadsDir = __DIR__ . '/uploads';
-  $imagePath = 'uploads/item_' . $itemId . '.' . $uploadExt;
-  foreach (glob($uploadsDir . '/item_' . $itemId . '.*') as $oldFile) {
-    @unlink($oldFile);
+  // Unique filename so reused ItemIDs never pick up an old photo from disk/browser cache.
+  $imagePath = 'uploads/item_' . $itemId . '_' . time() . '.' . $uploadExt;
+  $oldPathStmt = $pdo->prepare("SELECT ImagePath FROM Item WHERE ItemID = ? AND SellerID = ?");
+  $oldPathStmt->execute([$itemId, $sellerId]);
+  $oldPath = $oldPathStmt->fetchColumn();
+  if (is_string($oldPath) && $oldPath !== '' && strpos($oldPath, 'uploads/') === 0) {
+    $oldFull = __DIR__ . '/' . $oldPath;
+    if (is_file($oldFull)) {
+      @unlink($oldFull);
+    }
   }
   if (move_uploaded_file($uploadFile, __DIR__ . '/' . $imagePath)) {
     @chmod(__DIR__ . '/' . $imagePath, 0644);

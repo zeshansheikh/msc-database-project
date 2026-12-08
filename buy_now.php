@@ -48,11 +48,10 @@ if ($auction['BuyNowPrice'] === null) {
   go_back($auction_id, 'danger', 'This auction has no Buy It Now price.');
 }
 
-$stmt = $pdo->prepare("SELECT MAX(Amount) FROM Bid WHERE AuctionID = ?");
+$stmt = $pdo->prepare("SELECT COUNT(*) FROM Bid WHERE AuctionID = ?");
 $stmt->execute([$auction_id]);
-$highest = $stmt->fetchColumn();
-if ($highest !== null && $highest >= $auction['BuyNowPrice']) {
-  go_back($auction_id, 'danger', 'Bidding has already reached the Buy It Now price.');
+if ((int)$stmt->fetchColumn() > 0) {
+  go_back($auction_id, 'danger', 'Buy It Now is no longer available after bidding has started.');
 }
 $price = $auction['BuyNowPrice'];
 

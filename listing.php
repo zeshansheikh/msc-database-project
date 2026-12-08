@@ -57,11 +57,11 @@
   $can_bid = $user_id && ($role == 'buyer' || $role == 'both') && !$is_seller;
   $buy_now_price = $auction['BuyNowPrice'];
   $can_buy_now = false;
+  // eBay-style: Buy It Now only until the first bid is placed.
   if ($is_live && $can_bid && $buy_now_price !== null) {
-    $stmt = $pdo->prepare("SELECT MAX(Amount) FROM Bid WHERE AuctionID = ?");
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM Bid WHERE AuctionID = ?");
     $stmt->execute([$auction_id]);
-    $highest_so_far = $stmt->fetchColumn();
-    $can_buy_now = ($highest_so_far === null || $highest_so_far < $buy_now_price);
+    $can_buy_now = ((int)$stmt->fetchColumn() === 0);
   }
   $is_winner = ($auction['WinnerID'] != null && $user_id == $auction['WinnerID']);
   $relisted_id = null;
