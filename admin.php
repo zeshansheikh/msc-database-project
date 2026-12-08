@@ -215,27 +215,86 @@ include_once("header.php");
         </ul>
       </div>
 
-      <div class="admin-panel">
-        <h3 class="admin-panel-title">Sales by category</h3>
+      <div class="admin-panel admin-panel-wide">
+        <h3 class="admin-panel-title">Items sold by category</h3>
         <?php if (!$sales_per_category): ?>
           <p class="text-muted mb-0">No categories yet.</p>
-        <?php else: ?>
-          <ul class="admin-sales-list">
-            <?php foreach ($sales_per_category as $row):
-              $value = (float)$row['SalesValue'];
-              $share = $max_category_sales > 0 ? ($value / $max_category_sales) * 100 : 0;
-            ?>
-              <li>
-                <div class="admin-sales-row">
-                  <span class="admin-sales-name"><?php echo htmlspecialchars($row['Name']); ?></span>
-                  <span class="admin-sales-meta"><?php echo (int)$row['NumSales']; ?> sold · £<?php echo number_format($value, 2); ?></span>
-                </div>
-                <div class="admin-bar" aria-hidden="true">
-                  <span class="admin-bar-fill" style="width: <?php echo number_format($share, 1); ?>%"></span>
-                </div>
-              </li>
-            <?php endforeach ?>
-          </ul>
+        <?php else:
+          $chart_labels = [];
+          $chart_sold = [];
+          $chart_value = [];
+          foreach ($sales_per_category as $row) {
+            $chart_labels[] = $row['Name'];
+            $chart_sold[] = (int)$row['NumSales'];
+            $chart_value[] = round((float)$row['SalesValue'], 2);
+          }
+        ?>
+          <div class="admin-chart-wrap">
+            <canvas id="salesByCategoryChart" aria-label="Bar chart of items sold per category" role="img"></canvas>
+          </div>
+          <p class="admin-chart-hint text-muted mb-0">Hover a bar for sold count and £ sales value.</p>
+          <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+          <script>
+          (function () {
+            var labels = <?php echo json_encode($chart_labels, JSON_UNESCAPED_UNICODE); ?>;
+            var sold = <?php echo json_encode($chart_sold); ?>;
+            var values = <?php echo json_encode($chart_value); ?>;
+            var canvas = document.getElementById('salesByCategoryChart');
+            if (!canvas || typeof Chart === 'undefined') return;
+            new Chart(canvas, {
+              type: 'bar',
+              data: {
+                labels: labels,
+                datasets: [{
+                  label: 'Items sold',
+                  data: sold,
+                  backgroundColor: 'rgba(26, 47, 90, 0.85)',
+                  hoverBackgroundColor: 'rgba(26, 47, 90, 1)',
+                  borderWidth: 0,
+                  borderRadius: 2,
+                  maxBarThickness: 48
+                }]
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: { display: false },
+                  tooltip: {
+                    callbacks: {
+                      afterLabel: function (ctx) {
+                        var v = values[ctx.dataIndex];
+                        return 'Value: £' + Number(v).toFixed(2);
+                      }
+                    }
+                  }
+                },
+                scales: {
+                  x: {
+                    ticks: { maxRotation: 45, minRotation: 0, color: '#5c584f' },
+                    grid: { display: false }
+                  },
+                  y: {
+                    beginAtZero: true,
+                    min: 0,
+                    max: 50,
+                    ticks: {
+                      precision: 0,
+                      stepSize: 10,
+                      color: '#5c584f'
+                    },
+                    title: {
+                      display: true,
+                      text: 'Items sold',
+                      color: '#5c584f'
+                    },
+                    grid: { color: 'rgba(11, 13, 18, 0.06)' }
+                  }
+                }
+              }
+            });
+          })();
+          </script>
         <?php endif ?>
       </div>
 

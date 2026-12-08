@@ -1298,6 +1298,16 @@ label {
   grid-column: 1 / -1;
 }
 
+.admin-chart-wrap {
+  position: relative;
+  height: 280px;
+  margin: 0 0 0.65rem;
+}
+
+.admin-chart-hint {
+  font-size: 0.85rem;
+}
+
 .admin-panel-title {
   font-family: var(--font-display);
   font-size: 1.1rem;
