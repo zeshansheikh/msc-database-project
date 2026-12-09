@@ -185,37 +185,45 @@ if (count($errors) > 0) {
 $startDateTime = date('Y-m-d H:i:s');
 $endDateTime = date('Y-m-d H:i:s', $endTimestamp);
 
-if ($relistItemId > 0) {
-  $updateStmt = $pdo->prepare("
-    UPDATE Item
-    SET CategoryID = :category_id,
-        Title = :title,
-        Description = :description,
-        ItemCondition = :condition
-    WHERE ItemID = :item_id AND SellerID = :seller_id
-  ");
-  $updateStmt->execute([
-    'category_id' => $categoryId,
-    'title' => $title,
-    'description' => $description,
-    'condition' => $condition,
-    'item_id' => $relistItemId,
-    'seller_id' => $sellerId
-  ]);
-  $itemId = $relistItemId;
-} else {
-  $insertItemStmt = $pdo->prepare("
-    INSERT INTO Item (SellerID, CategoryID, Title, Description, ItemCondition)
-    VALUES (:seller_id, :category_id, :title, :description, :condition)
-  ");
-  $insertItemStmt->execute([
-    'seller_id' => $sellerId,
-    'category_id' => $categoryId,
-    'title' => $title,
-    'description' => $description,
-    'condition' => $condition
-  ]);
-  $itemId = (int)$pdo->lastInsertId();
+try {
+  if ($relistItemId > 0) {
+    $updateStmt = $pdo->prepare("
+      UPDATE Item
+      SET CategoryID = :category_id,
+          Title = :title,
+          Description = :description,
+          ItemCondition = :condition
+      WHERE ItemID = :item_id AND SellerID = :seller_id
+    ");
+    $updateStmt->execute([
+      'category_id' => $categoryId,
+      'title' => $title,
+      'description' => $description,
+      'condition' => $condition,
+      'item_id' => $relistItemId,
+      'seller_id' => $sellerId
+    ]);
+    $itemId = $relistItemId;
+  } else {
+    $insertItemStmt = $pdo->prepare("
+      INSERT INTO Item (SellerID, CategoryID, Title, Description, ItemCondition)
+      VALUES (:seller_id, :category_id, :title, :description, :condition)
+    ");
+    $insertItemStmt->execute([
+      'seller_id' => $sellerId,
+      'category_id' => $categoryId,
+      'title' => $title,
+      'description' => $description,
+      'condition' => $condition
+    ]);
+    $itemId = (int)$pdo->lastInsertId();
+  }
+} catch (PDOException $e) {
+  // 1452: the admin deleted this category after the form was loaded.
+  if ((int)($e->errorInfo[1] ?? 0) === 1452) {
+    auction_form_redirect(['That category no longer exists. Please choose another category.'], $relistItemId);
+  }
+  throw $e;
 }
 
 $photoWarning = null;

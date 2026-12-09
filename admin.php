@@ -55,9 +55,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $message = ['danger', 'Category "' . $cat_name . "\" can't be deleted because $items item(s) use it."];
     }
     else {
-      $stmt = $pdo->prepare("DELETE FROM Category WHERE CategoryID = ?");
-      $stmt->execute([$id]);
-      $message = ['success', 'Category "' . $cat_name . '" deleted.'];
+      try {
+        $stmt = $pdo->prepare("DELETE FROM Category WHERE CategoryID = ?");
+        $stmt->execute([$id]);
+        $message = ['success', 'Category "' . $cat_name . '" deleted.'];
+      } catch (PDOException $e) {
+        // 1451: a seller added an item to this category after the count above.
+        if ((int)($e->errorInfo[1] ?? 0) !== 1451) {
+          throw $e;
+        }
+        $message = ['danger', 'Category "' . $cat_name . "\" can't be deleted because items are using it."];
+      }
     }
   }
   $_SESSION['admin_message'] = $message;
