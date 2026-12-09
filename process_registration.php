@@ -34,7 +34,7 @@ if (empty($errors)) {
   }
 }
 
-if (!empty($errors)) {
+function render_registration_errors($errors) {
   $is_auth_page = true;
   include_once("header.php");
   echo '<div class="auth-page"><div class="auth-layout auth-layout-single">';
@@ -52,11 +52,22 @@ if (!empty($errors)) {
   exit();
 }
 
+if (!empty($errors)) {
+  render_registration_errors($errors);
+}
+
 // Hash the password before storing it.
 $hash = password_hash($password, PASSWORD_DEFAULT);
 
-$stmt = $pdo->prepare("INSERT INTO `User` (Email, PasswordHash, RoleName) VALUES (?, ?, ?)");
-$stmt->execute([$email, $hash, $role]);
+try {
+  $stmt = $pdo->prepare("INSERT INTO `User` (Email, PasswordHash, RoleName) VALUES (?, ?, ?)");
+  $stmt->execute([$email, $hash, $role]);
+} catch (PDOException $e) {
+  if ((int)($e->errorInfo[1] ?? 0) === 1062) {
+    render_registration_errors(['An account with that email already exists. Try logging in instead.']);
+  }
+  throw $e;
+}
 
 // Log them in straight away.
 session_regenerate_id(true);
