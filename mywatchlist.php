@@ -15,7 +15,11 @@ $stmt = $pdo->prepare("
   JOIN Auction a ON a.AuctionID = w.AuctionID
   JOIN Item i ON i.ItemID = a.ItemID
   WHERE w.UserID = ?
-  ORDER BY a.EndDateTime ASC
+  ORDER BY
+    (a.Status = 'open' AND a.EndDateTime > NOW()) DESC,
+    CASE WHEN a.Status = 'open' AND a.EndDateTime > NOW() THEN a.EndDateTime END ASC,
+    a.EndDateTime DESC,
+    a.AuctionID DESC
 ");
 $stmt->execute([$user_id]);
 $rows = $stmt->fetchAll();
