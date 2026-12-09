@@ -25,10 +25,11 @@ $minPrice = ($minPriceRaw !== '' && is_numeric($minPriceRaw) && (float)$minPrice
     ? round((float)$minPriceRaw, 2) : null;
 $maxPrice = ($maxPriceRaw !== '' && is_numeric($maxPriceRaw) && (float)$maxPriceRaw >= 0)
     ? round((float)$maxPriceRaw, 2) : null;
+$priceError = null;
+$applyPriceFilter = true;
 if ($minPrice !== null && $maxPrice !== null && $minPrice > $maxPrice) {
-    $tmp = $minPrice;
-    $minPrice = $maxPrice;
-    $maxPrice = $tmp;
+    $priceError = 'Minimum price cannot be greater than maximum price. The price filter was not applied.';
+    $applyPriceFilter = false;
 }
 
 $ordering = (string)($_GET['order_by'] ?? 'date');
@@ -60,11 +61,11 @@ if ($condition !== '') {
     $where[] = 'i.ItemCondition = :item_condition';
     $params[':item_condition'] = $condition;
 }
-if ($minPrice !== null) {
+if ($minPrice !== null && $applyPriceFilter) {
     $where[] = 'COALESCE(b.HighestBid, a.StartingPrice) >= :min_price';
     $params[':min_price'] = $minPrice;
 }
-if ($maxPrice !== null) {
+if ($maxPrice !== null && $applyPriceFilter) {
     $where[] = 'COALESCE(b.HighestBid, a.StartingPrice) <= :max_price';
     $params[':max_price'] = $maxPrice;
 }
@@ -182,6 +183,10 @@ include_once __DIR__ . '/header.php';
       </div>
     </div>
   </form>
+
+  <?php if ($priceError !== null): ?>
+    <div class="alert alert-warning"><?= browse_escape($priceError) ?></div>
+  <?php endif; ?>
 
   <p class="browse-count"><?= $total ?> active auction<?= $total === 1 ? '' : 's' ?> found.</p>
   <?php if (!$listings): ?>
