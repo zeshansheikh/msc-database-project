@@ -57,7 +57,9 @@ $stmt = $pdo->prepare("
   GROUP BY
     a.AuctionID, a.Status, a.EndDateTime, a.StartingPrice,
     i.Title, i.ImagePath, ao.OutcomeStatus
-  ORDER BY a.EndDateTime ASC, a.AuctionID ASC
+  ORDER BY (a.Status = 'open' AND a.EndDateTime > NOW()) DESC,
+           CASE WHEN a.Status = 'open' AND a.EndDateTime > NOW() THEN a.EndDateTime END ASC,
+           a.EndDateTime DESC, a.AuctionID DESC
 ");
 $stmt->execute([$userId]);
 $rows = $stmt->fetchAll();
