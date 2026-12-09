@@ -16,8 +16,13 @@ if (!in_array($role, $allowedRoles, true)) {
   exit;
 }
 
-// Closes any due auctions so won/lost status is up to date.
-$pdo->exec("CALL close_due_auctions()");
+try {
+  $pdo->exec("CALL close_due_auctions()");
+} catch (PDOException $e) {
+  if ((int)($e->errorInfo[1] ?? 0) !== 1213) {
+    throw $e;
+  }
+}
 
 $stmt = $pdo->prepare("
   SELECT

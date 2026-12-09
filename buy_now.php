@@ -61,7 +61,13 @@ $stmt = $pdo->prepare("UPDATE Auction SET EndDateTime = NOW() WHERE AuctionID = 
 $stmt->execute([$auction_id]);
 $pdo->commit();
 
-$pdo->exec("CALL close_due_auctions()");
+try {
+  $pdo->exec("CALL close_due_auctions()");
+} catch (PDOException $e) {
+  if ((int)($e->errorInfo[1] ?? 0) !== 1213) {
+    throw $e;
+  }
+}
 
 $stmt = $pdo->prepare("SELECT UserID FROM Watchlist WHERE AuctionID = ? AND UserID <> ?");
 $stmt->execute([$auction_id, $user_id]);

@@ -5,7 +5,13 @@ require_login('Please log in to see your notifications.');
 include_once("header.php");
 require_once("database.php");
 
-$pdo->exec("CALL close_due_auctions()");
+try {
+  $pdo->exec("CALL close_due_auctions()");
+} catch (PDOException $e) {
+  if ((int)($e->errorInfo[1] ?? 0) !== 1213) {
+    throw $e;
+  }
+}
 
 $user_id = (int)$_SESSION['user_id'];
 
@@ -18,7 +24,6 @@ $stmt = $pdo->prepare("
 $stmt->execute([$user_id]);
 $notifications = $stmt->fetchAll();
 
-// Mark them all as read now that the user has seen them.
 $stmt = $pdo->prepare("UPDATE Notification SET ReadAt = NOW() WHERE UserID = ? AND ReadAt IS NULL");
 $stmt->execute([$user_id]);
 ?>

@@ -9,7 +9,13 @@
   $message = $_SESSION['bid_message'] ?? null;
   unset($_SESSION['bid_message']);
   
-  $pdo->exec("CALL close_due_auctions()");
+  try {
+    $pdo->exec("CALL close_due_auctions()");
+  } catch (PDOException $e) {
+    if ((int)($e->errorInfo[1] ?? 0) !== 1213) {
+      throw $e;
+    }
+  }
   $auction_id = (int)($_GET['auction_id'] ?? 0);
 
   $stmt = $pdo->prepare("
@@ -57,7 +63,6 @@
   $can_bid = $user_id && ($role == 'buyer' || $role == 'both') && !$is_seller;
   $buy_now_price = $auction['BuyNowPrice'];
   $can_buy_now = false;
-  // eBay-style: Buy It Now only until the first bid is placed.
   if ($is_live && $can_bid && $buy_now_price !== null) {
     $stmt = $pdo->prepare("SELECT COUNT(*) FROM Bid WHERE AuctionID = ?");
     $stmt->execute([$auction_id]);

@@ -85,7 +85,6 @@ $stmt = $pdo->prepare(
 );
 $stmt->execute([$auction_id]);
 $extended = ($stmt->rowCount() > 0);
-$pdo->commit();
 
 if ($previous_leader !== null && (int)$previous_leader !== (int)$user_id) {
   notify_user(
@@ -113,6 +112,8 @@ foreach ($watchers as $watcher_id) {
     'New bid of £' . number_format($amount, 2) . ' on an auction you are watching.'
   );
 }
+
+$pdo->commit();
 
 $text = 'Your bid of £' . number_format($amount, 2) . ' has been placed.';
 if ($extended) {

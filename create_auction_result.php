@@ -136,7 +136,6 @@ if ($hasNewPhoto) {
     }
   }
 } else {
-  // New auctions need a photo. Relist may keep an existing ImagePath.
   $relistHasPhoto = false;
   if ($relistItemId > 0) {
     $imgCheck = $pdo->prepare("SELECT ImagePath FROM Item WHERE ItemID = ? AND SellerID = ?");
@@ -149,44 +148,60 @@ if ($hasNewPhoto) {
   }
 }
 
-// The relisting can onlay take place if the seller owns an unsold item whose auction has ended
-if ($relistItemId > 0) {
-  $checkStmt = $pdo->prepare("
-    SELECT i.ItemID
-    FROM Item i
-    WHERE i.ItemID = :item_id
-      AND i.SellerID = :seller_id
-      AND NOT EXISTS (
-        SELECT 1
-        FROM Auction a
-        JOIN Auction_Outcome ao ON a.AuctionID = ao.AuctionID
-        WHERE a.ItemID = i.ItemID AND ao.OutcomeStatus = 'sold'
-      )
-      AND NOT EXISTS (
-        SELECT 1
-        FROM Auction a
-        WHERE a.ItemID = i.ItemID AND a.Status = 'open' AND a.EndDateTime > NOW()
-      )
-    LIMIT 1
-  ");
-  $checkStmt->execute([
-    'item_id' => $relistItemId,
-    'seller_id' => $sellerId
-  ]);
-  if (!$checkStmt->fetch()) {
-    $errors[] = 'You can only relist items that were unsold.';
-  }
-}
-
 if (count($errors) > 0) {
   auction_form_redirect($errors, $relistItemId);
+}
+
+if ($relistItemId > 0) {
+  try {
+    $pdo->exec("CALL close_due_auctions()");
+  } catch (PDOException $e) {
+    if ((int)($e->errorInfo[1] ?? 0) !== 1213) {
+      throw $e;
+    }
+  }
 }
 
 $startDateTime = date('Y-m-d H:i:s');
 $endDateTime = date('Y-m-d H:i:s', $endTimestamp);
 
+$pdo->beginTransaction();
 try {
   if ($relistItemId > 0) {
+    $lockStmt = $pdo->prepare("SELECT ItemID FROM Item WHERE ItemID = ? AND SellerID = ? FOR UPDATE");
+    $lockStmt->execute([$relistItemId, $sellerId]);
+    if (!$lockStmt->fetch()) {
+      $pdo->rollBack();
+      auction_form_redirect(['You can only relist items that were unsold.'], $relistItemId);
+    }
+
+    $checkStmt = $pdo->prepare("
+      SELECT i.ItemID
+      FROM Item i
+      WHERE i.ItemID = :item_id
+        AND i.SellerID = :seller_id
+        AND NOT EXISTS (
+          SELECT 1
+          FROM Auction a
+          JOIN Auction_Outcome ao ON a.AuctionID = ao.AuctionID
+          WHERE a.ItemID = i.ItemID AND ao.OutcomeStatus = 'sold'
+        )
+        AND NOT EXISTS (
+          SELECT 1
+          FROM Auction a
+          WHERE a.ItemID = i.ItemID AND a.Status = 'open'
+        )
+      LIMIT 1
+    ");
+    $checkStmt->execute([
+      'item_id' => $relistItemId,
+      'seller_id' => $sellerId
+    ]);
+    if (!$checkStmt->fetch()) {
+      $pdo->rollBack();
+      auction_form_redirect(['You can only relist items that were unsold.'], $relistItemId);
+    }
+
     $updateStmt = $pdo->prepare("
       UPDATE Item
       SET CategoryID = :category_id,
@@ -218,8 +233,25 @@ try {
     ]);
     $itemId = (int)$pdo->lastInsertId();
   }
+
+  $insertAuctionStmt = $pdo->prepare("
+    INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, BuyNowPrice, StartDateTime, EndDateTime, Status)
+    VALUES (:item_id, :starting_price, :reserve_price, :buy_now_price, :start_dt, :end_dt, 'open')
+  ");
+  $insertAuctionStmt->execute([
+    'item_id' => $itemId,
+    'starting_price' => $startPrice,
+    'reserve_price' => $reservePrice,
+    'buy_now_price' => $buyNowPrice,
+    'start_dt' => $startDateTime,
+    'end_dt' => $endDateTime
+  ]);
+  $auctionId = (int)$pdo->lastInsertId();
+  $pdo->commit();
 } catch (PDOException $e) {
-  // 1452: the admin deleted this category after the form was loaded.
+  if ($pdo->inTransaction()) {
+    $pdo->rollBack();
+  }
   if ((int)($e->errorInfo[1] ?? 0) === 1452) {
     auction_form_redirect(['That category no longer exists. Please choose another category.'], $relistItemId);
   }
@@ -229,7 +261,6 @@ try {
 $photoWarning = null;
 if ($uploadFile !== null && $uploadExt !== null) {
   $uploadsDir = __DIR__ . '/uploads';
-  // Unique filename so reused ItemIDs never pick up an old photo from disk/browser cache.
   $imagePath = 'uploads/item_' . $itemId . '_' . time() . '.' . $uploadExt;
   $oldPathStmt = $pdo->prepare("SELECT ImagePath FROM Item WHERE ItemID = ? AND SellerID = ?");
   $oldPathStmt->execute([$itemId, $sellerId]);
@@ -248,20 +279,6 @@ if ($uploadFile !== null && $uploadExt !== null) {
     $photoWarning = 'Auction was created, but the photo could not be saved. Check that the uploads folder is writable.';
   }
 }
-
-$insertAuctionStmt = $pdo->prepare("
-  INSERT INTO Auction (ItemID, StartingPrice, ReservePrice, BuyNowPrice, StartDateTime, EndDateTime, Status)
-  VALUES (:item_id, :starting_price, :reserve_price, :buy_now_price, :start_dt, :end_dt, 'open')
-");
-$insertAuctionStmt->execute([
-  'item_id' => $itemId,
-  'starting_price' => $startPrice,
-  'reserve_price' => $reservePrice,
-  'buy_now_price' => $buyNowPrice,
-  'start_dt' => $startDateTime,
-  'end_dt' => $endDateTime
-]);
-$auctionId = (int)$pdo->lastInsertId();
 
 include_once("header.php");
 ?>

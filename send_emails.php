@@ -4,6 +4,15 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/smtp_mail.php';
 require_once __DIR__ . '/email_template.php';
 
+$gotLock = (int)$pdo->query("SELECT GET_LOCK('auction_send_emails', 0)")->fetchColumn();
+if ($gotLock !== 1) {
+  if (PHP_SAPI === 'cli' || isset($_GET['debug'])) {
+    echo "Email worker already running.";
+  }
+  exit(0);
+}
+
+try {
 $stmt = $pdo->query("
   SELECT e.DeliveryID, e.AttemptCount, n.Message, n.Type, u.Email, i.Title AS ItemTitle
   FROM Email_Delivery e
@@ -92,4 +101,7 @@ foreach ($rows as $row) {
 
 if (PHP_SAPI === 'cli' || isset($_GET['debug'])) {
   echo "Email queue processed. Sent: {$sent}. Failed: {$failed}. SMTP: " . ($smtpOn ? 'on' : 'off');
+}
+} finally {
+  $pdo->query("SELECT RELEASE_LOCK('auction_send_emails')");
 }
