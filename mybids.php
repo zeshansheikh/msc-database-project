@@ -23,6 +23,9 @@ try {
     throw $e;
   }
 }
+ob_start();
+include("send_emails.php");
+ob_end_clean();
 
 $stmt = $pdo->prepare("
   SELECT

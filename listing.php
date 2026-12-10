@@ -16,6 +16,9 @@
       throw $e;
     }
   }
+  ob_start();
+  include("send_emails.php");
+  ob_end_clean();
   $auction_id = (int)($_GET['auction_id'] ?? 0);
 
   $stmt = $pdo->prepare("

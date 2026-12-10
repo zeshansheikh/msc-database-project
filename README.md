@@ -149,7 +149,14 @@ Edit `config.php` to match your local MySQL:
 - XAMPP: user `root`, password empty, port `3306`
 - MAMP: user `root`, password `root`, port `8889`
 
-Email is off by default (`$smtp_enabled = false`), so the queue uses PHP `mail()`, which usually does not deliver on a local machine. To send real email, set `$smtp_enabled = true` and fill in the SMTP fields. For Gmail, use an App Password. `config.php` is git-ignored and must never be committed.
+Email is off by default (`$smtp_enabled = false`), so the queue uses PHP `mail()`, which usually does not deliver on a local machine.
+
+To send real email, log in to SMTP with **your own Google account**, not a shared one:
+1. Turn on 2-Step Verification for your Google account.
+2. Create an App Password at Google Account > Security > App passwords.
+3. In `config.php`, set `$smtp_enabled = true`, set `$smtp_username` and `$smtp_from_email` to your own Gmail address, and set `$smtp_password` to the App Password.
+
+Emails are sent from the Google account you configure. `config.php` is git-ignored and must never be committed.
 
 ### 6. Open the app
 - XAMPP: http://localhost/auction/browse.php
@@ -193,7 +200,7 @@ Created by `sql/test_data.sql`. All accounts use the password **`password123`**.
 ## Known limitations
 
 - Bid updates are polled every 5 seconds. They are not pushed in real time.
-- Emails are only sent when `send_emails.php` runs, so it must be scheduled on a live server.
+- Bids, Buy It Now, and page visits that close due auctions trigger `send_emails.php` automatically; on a live server, scheduling `send_emails.php` via cron ensures emails for expired auctions are also sent when no one is visiting the site.
 - Payment and delivery are out of scope. A completed sale records the winner and the final price.
 
 ---

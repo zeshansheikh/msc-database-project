@@ -81,5 +81,9 @@ foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $watcher_id) {
   );
 }
 
+ob_start();
+include("send_emails.php");
+ob_end_clean();
+
 go_back($auction_id, 'success', 'You bought this item for £' . number_format($price, 2) . '.');
 ?>

@@ -12,6 +12,9 @@ try {
     throw $e;
   }
 }
+ob_start();
+include("send_emails.php");
+ob_end_clean();
 
 $user_id = (int)$_SESSION['user_id'];
 

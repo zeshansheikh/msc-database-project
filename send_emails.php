@@ -9,7 +9,7 @@ if ($gotLock !== 1) {
   if (PHP_SAPI === 'cli' || isset($_GET['debug'])) {
     echo "Email worker already running.";
   }
-  exit(0);
+  return;
 }
 
 try {
