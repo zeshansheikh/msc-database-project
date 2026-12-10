@@ -188,23 +188,6 @@ Created by `sql/test_data.sql`. All accounts use the password **`password123`**.
 
 ---
 
-## Troubleshooting
-
-- **"Photo could not be saved: the uploads folder is not writable"**: run `chmod 777 uploads` in the project folder.
-- **Auctions do not close on their own**: check that `event_scheduler` is `ON` (step 4).
-- **Emails stay `pending` or show `failed`**: run `send_emails.php`. For failures, check the SMTP settings in `config.php` or the `LastError` column in `Email_Delivery`.
-- **"Database connection failed"**: check that the port, user, and password in `config.php` match your local MySQL.
-
----
-
-## Known limitations
-
-- Bid updates are polled every 5 seconds. They are not pushed in real time.
-- Bids, Buy It Now, and page visits that close due auctions trigger `send_emails.php` automatically; on a live server, scheduling `send_emails.php` via cron ensures emails for expired auctions are also sent when no one is visiting the site.
-- Payment and delivery are out of scope. A completed sale records the winner and the final price.
-
----
-
 ## Acknowledgements
 
 Built on the COMP0178 faculty starter code (PHP, Bootstrap, and jQuery).
