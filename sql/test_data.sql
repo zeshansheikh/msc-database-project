@@ -1,6 +1,3 @@
--- Test data for development. Run after schema.sql and seed.sql.
--- Every test account has the password: password123
-
 USE auction_system;
 
 INSERT INTO `User` (UserID, Email, PasswordHash, RoleName) VALUES
@@ -11,33 +8,104 @@ INSERT INTO `User` (UserID, Email, PasswordHash, RoleName) VALUES
   (5, 'buyer2@test.com',  '$2y$10$l.7F8zdAzC3LJsBppb9PMuzzmn9KJ0ZhB6fHR64ctfpxwdokggODW', 'buyer'),
   (6, 'both1@test.com',   '$2y$10$l.7F8zdAzC3LJsBppb9PMuzzmn9KJ0ZhB6fHR64ctfpxwdokggODW', 'both');
 
-INSERT INTO Item (ItemID, SellerID, CategoryID, Title, Description, ItemCondition) VALUES
-  (1, 2, 1, 'Black mountain bike',    'Aluminium frame, 21 gears, recently serviced.',   'Used - Good'),
-  (2, 2, 1, 'Wireless headphones',    'Noise cancelling, 30h battery, with case.',        'Used - Like New'),
-  (3, 3, 4, 'Harry Potter box set',   'All seven books, paperback.',                      'Used - Fair'),
-  (4, 3, 2, 'Leather jacket',         'Brown, size M, never worn.',                       'Unused - New'),
-  (5, 6, 6, 'Lego Star Wars set',     'Complete with instructions and box.',              'Used - Like New'),
-  (6, 6, 1, 'Old film camera',        'Shutter sticks, sold for parts or repair.',        'For Parts');
+INSERT INTO Item (ItemID, SellerID, CategoryID, Title, Description, ItemCondition, ImagePath) VALUES
+  (1,  2, 1, 'Sony WH-1000XM studio headphones',
+   'Matte black over-ear cans with deep noise cancelling and a soft travel case. Battery still holds a full day of listening.',
+   'Used - Like New', 'uploads/item_1.jpg'),
+  (2,  3, 1, 'Canon EOS film-era DSLR kit',
+   'Classic black body with a fast prime lens. Sensor clean, shutter count modest — ready for weekend shoots.',
+   'Used - Good', 'uploads/item_2.jpg'),
+  (3,  6, 1, 'Silver MacBook on walnut desk',
+   'Lightweight aluminium laptop, lightly used for design work. Ships with charger; no dents on the lid.',
+   'Used - Like New', 'uploads/item_3.jpg'),
+  (4,  2, 2, 'Black leather biker jacket',
+   'Classic black leather with asymmetrical zip and quilted panels. Soft lining, barely worn — a sharp weekend jacket.',
+   'Used - Good', 'uploads/item_4.jpg'),
+  (5,  3, 2, 'Minimal white chronograph watch',
+   'Clean dial, stainless mesh strap, barely worn. A quiet everyday piece rather than a loud statement watch.',
+   'Unused - New', 'uploads/item_5.jpg'),
+  (6,  6, 2, 'Infrared Nike Air Max trainers',
+   'Iconic red mesh pair, size UK 9. Outsoles clean, uppers bright — more display than pavement.',
+   'Used - Like New', 'uploads/item_6.jpg'),
+  (7,  2, 3, 'Succulent in mint ceramic planter',
+   'Compact green succulent in a glossy mint planter. Low-maintenance desk plant; saucer-style base included.',
+   'Unused - New', 'uploads/item_7.jpg'),
+  (8,  3, 3, 'Brass dome desk lamp',
+   'Warm brass finish with an adjustable dome shade. Soft ambient light for reading or late work.',
+   'Used - Like New', 'uploads/item_8.jpg'),
+  (9,  6, 3, 'Hand-thrown stoneware bowl set',
+   'Three speckled studio bowls — glaze runs, natural tones. Food-safe and dishwasher friendly.',
+   'Unused - New', 'uploads/item_9.jpg'),
+  (10, 2, 4, 'Curated modern fiction stack',
+   'Five paperback novels in excellent shape — literary fiction with unmarked spines and clean pages.',
+   'Used - Like New', 'uploads/item_10.jpg'),
+  (11, 3, 4, 'Clothbound poetry anthology',
+   'Navy cloth cover with gilt title. A handsome shelf piece; pages free of notes or underlining.',
+   'Used - Good', 'uploads/item_11.jpg'),
+  (12, 6, 4, 'Architectural photography hardback',
+   'Large-format photo book on concrete and light. Dust jacket intact; ideal coffee-table piece.',
+   'Used - Like New', 'uploads/item_12.jpg'),
+  (13, 2, 5, 'Steel-frame city bicycle',
+   'Cream steel road/city bike with leather saddle vibes. Recently tuned brakes and fresh bar tape.',
+   'Used - Good', 'uploads/item_13.jpg'),
+  (14, 3, 5, 'Wilson blade tennis racket',
+   'Tournament-weight racket with fresh grip. Strings still lively — ready for club nights.',
+   'Used - Like New', 'uploads/item_14.jpg'),
+  (15, 6, 5, 'Trail running shoes — moss green',
+   'Cushioned trail pair with grippy outsole. Light weekend use only; no sole separation.',
+   'Used - Like New', 'uploads/item_15.jpg'),
+  (16, 2, 6, 'Walnut and maple chess set',
+   'Weighted pieces on a folding wooden board. Feels substantial — a proper rainy-day set.',
+   'Used - Good', 'uploads/item_16.jpg'),
+  (17, 3, 6, 'Classic building-brick castle kit',
+   'Complete colourful brick set with instructions. All bags opened once for a build, then boxed.',
+   'Used - Like New', 'uploads/item_17.jpg'),
+  (18, 6, 6, 'Painted wooden toy car collection',
+   'Hand-finished pull-back cars in cheerful colours. Safe edges, lovely as shelf decor or play.',
+   'Unused - New', 'uploads/item_18.jpg'),
+  (19, 2, 7, 'Abstract floral study on canvas',
+   'Original acrylic still life — soft pinks and coral on stretched canvas. Wired and ready to hang.',
+   'Unused - New', 'uploads/item_20.jpg');
 
--- Auctions 1-5 are open and end in the future.
--- Auction 6 has already passed its end time but is still 'open',
--- so it can be used to test closing auctions (R4).
-INSERT INTO Auction (AuctionID, ItemID, StartingPrice, ReservePrice, StartDateTime, EndDateTime, Status) VALUES
-  (1, 1, 100.00, 150.00, NOW() - INTERVAL 2 DAY, NOW() + INTERVAL 3 DAY,  'open'),
-  (2, 2,  40.00,   NULL, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 5 HOUR, 'open'),
-  (3, 3,  15.00,  20.00, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 7 DAY,  'open'),
-  (4, 4,  60.00,   NULL, NOW() - INTERVAL 3 HOUR, NOW() + INTERVAL 2 DAY, 'open'),
-  (5, 5,  25.00,  80.00, NOW() - INTERVAL 2 DAY, NOW() + INTERVAL 1 DAY,  'open'),
-  (6, 6,  10.00,   NULL, NOW() - INTERVAL 3 DAY, NOW() - INTERVAL 1 HOUR, 'open');
+INSERT INTO Auction (AuctionID, ItemID, StartingPrice, ReservePrice, BuyNowPrice, StartDateTime, EndDateTime, Status) VALUES
+  (1,  1,  55.00,  80.00, 120.00, NOW() - INTERVAL 2 DAY,   NOW() + INTERVAL 2 DAY,  'open'),
+  (2,  2, 140.00, 180.00,   NULL, NOW() - INTERVAL 1 DAY,   NOW() + INTERVAL 4 DAY,  'open'),
+  (3,  3, 420.00, 500.00, 650.00, NOW() - INTERVAL 3 DAY,   NOW() + INTERVAL 6 DAY,  'open'),
+  (4,  4,  35.00,   NULL,  75.00, NOW() - INTERVAL 12 HOUR, NOW() + INTERVAL 1 DAY,  'open'),
+  (5,  5,  90.00, 110.00, 160.00, NOW() - INTERVAL 1 DAY,   NOW() + INTERVAL 3 DAY,  'open'),
+  (6,  6,  70.00,   NULL, 130.00, NOW() - INTERVAL 5 HOUR,  NOW() + INTERVAL 5 DAY,  'open'),
+  (7,  7,  18.00,  25.00,   NULL, NOW() - INTERVAL 1 DAY,   NOW() + INTERVAL 2 DAY,  'open'),
+  (8,  8,  40.00,   NULL,  85.00, NOW() - INTERVAL 8 HOUR,  NOW() + INTERVAL 7 DAY,  'open'),
+  (9,  9,  28.00,  35.00,   NULL, NOW() - INTERVAL 2 DAY,   NOW() + INTERVAL 3 DAY,  'open'),
+  (10, 10, 12.00,   NULL,  28.00, NOW() - INTERVAL 1 DAY,   NOW() + INTERVAL 4 DAY,  'open'),
+  (11, 11, 15.00,  22.00,   NULL, NOW() - INTERVAL 10 HOUR, NOW() + INTERVAL 8 DAY,  'open'),
+  (12, 12, 30.00,   NULL,  55.00, NOW() - INTERVAL 2 DAY,   NOW() + INTERVAL 5 DAY,  'open'),
+  (13, 13, 160.00, 200.00, 280.00, NOW() - INTERVAL 3 DAY,  NOW() + INTERVAL 2 DAY,  'open'),
+  (14, 14, 45.00,   NULL,  90.00, NOW() - INTERVAL 6 HOUR,  NOW() + INTERVAL 1 DAY,  'open'),
+  (15, 15, 38.00,  50.00,   NULL, NOW() - INTERVAL 1 DAY,   NOW() + INTERVAL 6 DAY,  'open'),
+  (16, 16, 25.00,   NULL,  60.00, NOW() - INTERVAL 2 DAY,   NOW() + INTERVAL 3 DAY,  'open'),
+  (17, 17, 32.00,  50.00,   NULL, NOW() - INTERVAL 5 DAY,   NOW() - INTERVAL 2 HOUR, 'closed'),
+  (18, 18, 16.00,   NULL,  35.00, NOW() - INTERVAL 4 DAY,   NOW() - INTERVAL 1 DAY,  'closed'),
+  (19, 19, 85.00, 120.00,   NULL, NOW() - INTERVAL 6 DAY,   NOW() - INTERVAL 3 HOUR, 'closed');
 
 INSERT INTO Bid (AuctionID, BuyerID, Amount, BidTime) VALUES
-  (1, 4, 110.00, NOW() - INTERVAL 40 HOUR),
-  (1, 5, 125.00, NOW() - INTERVAL 30 HOUR),
-  (1, 4, 160.00, NOW() - INTERVAL 10 HOUR),
-  (2, 5,  45.00, NOW() - INTERVAL 20 HOUR),
-  (2, 6,  50.00, NOW() - INTERVAL 5 HOUR),
-  (3, 4,  16.00, NOW() - INTERVAL 12 HOUR),
-  (5, 4,  30.00, NOW() - INTERVAL 30 HOUR),
-  (5, 5,  35.00, NOW() - INTERVAL 2 HOUR),
-  (6, 5,  12.00, NOW() - INTERVAL 2 DAY),
-  (6, 4,  15.00, NOW() - INTERVAL 1 DAY);
+  (1,  4,  60.00, NOW() - INTERVAL 20 HOUR),
+  (1,  5,  72.00, NOW() - INTERVAL 8 HOUR),
+  (4,  4,  40.00, NOW() - INTERVAL 6 HOUR),
+  (6,  5,  78.00, NOW() - INTERVAL 2 HOUR),
+  (13, 4, 170.00, NOW() - INTERVAL 1 DAY),
+  (13, 5, 185.00, NOW() - INTERVAL 10 HOUR),
+  (14, 6,  50.00, NOW() - INTERVAL 3 HOUR),
+  (17, 4,  38.00, NOW() - INTERVAL 2 DAY);
+
+INSERT INTO Auction_Outcome (AuctionID, WinningBidID, OutcomeStatus, ClosedAt) VALUES
+  (17, NULL, 'reserve_not_met', NOW() - INTERVAL 2 HOUR),
+  (18, NULL, 'no_bids',         NOW() - INTERVAL 1 DAY),
+  (19, NULL, 'no_bids',         NOW() - INTERVAL 3 HOUR);
+
+INSERT INTO Watchlist (UserID, AuctionID, CreatedAt) VALUES
+  (4, 3,  NOW() - INTERVAL 1 DAY),
+  (4, 5,  NOW() - INTERVAL 5 HOUR),
+  (5, 1,  NOW() - INTERVAL 2 DAY),
+  (5, 14, NOW() - INTERVAL 1 HOUR),
+  (6, 13, NOW() - INTERVAL 8 HOUR);
